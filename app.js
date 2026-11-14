@@ -472,7 +472,6 @@ applyLanguage(currentLang);
 const stageCard = document.getElementById('stage-card');
 const canvas = document.getElementById('slime-canvas');
 const particlesBox = document.getElementById('particles');
-const moodStatus = document.getElementById('mood-status');
 
 const btnWalk = document.getElementById('btn-walk');
 const btnClimb = document.getElementById('btn-climb');
