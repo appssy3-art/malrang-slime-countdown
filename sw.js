@@ -1,5 +1,5 @@
 // Immediate cache cleaner
-const CACHE_NAME = 'seolgi-v26';
+const CACHE_NAME = 'seolgi-v27';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
