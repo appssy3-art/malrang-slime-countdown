@@ -56,6 +56,33 @@ body {
   display: flex;
   flex-direction: column;
   gap: 15px;
+  padding-bottom: 45px; /* Clearance for floating badges and mobile navigation */
+  transition: max-width 0.25s ease;
+}
+
+/* Tablet & PC Desktop Responsive Experience */
+@media (min-width: 680px) {
+  .app-layout {
+    max-width: 640px;
+  }
+  .stage-panel {
+    height: 480px;
+  }
+  .dday-hero-card {
+    padding: 16px 24px;
+  }
+  .dday-giant {
+    font-size: 3rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .app-layout {
+    max-width: 720px;
+  }
+  .stage-panel {
+    height: 520px;
+  }
 }
 
 /* Card Base */
@@ -369,25 +396,30 @@ body {
 /* Stage Bottom Controls Bar */
 .stage-bar {
   position: absolute;
-  left: 12px;
-  right: 12px;
+  left: 10px;
+  right: 10px;
   bottom: 10px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 6px;
   z-index: 6;
+  pointer-events: none;
 }
 
 .status-indicator {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: rgba(255, 255, 255, 0.9);
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.94);
   border: 1px solid var(--border-light);
-  padding: 5px 11px;
+  padding: 4px 9px;
   border-radius: var(--radius-full);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+  white-space: nowrap !important;
+  flex-shrink: 1;
+  min-width: 0;
+  pointer-events: auto;
 }
 
 .status-dot {
@@ -396,43 +428,58 @@ body {
   border-radius: 50%;
   background: var(--jelly-mint);
   box-shadow: 0 0 6px var(--jelly-mint);
+  flex-shrink: 0;
 }
 
 .status-text {
-  font-size: 0.74rem;
+  font-size: 0.70rem;
   font-weight: 600;
   color: var(--ink-secondary);
+  white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .action-tabs {
-  display: flex;
-  background: rgba(255, 255, 255, 0.92);
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.94);
   border: 1px solid var(--border-light);
   border-radius: var(--radius-full);
-  padding: 3px;
+  padding: 2.5px 3px;
   gap: 2px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  flex-shrink: 0;
+  pointer-events: auto;
+  white-space: nowrap !important;
 }
 
 .tab-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  gap: 3px;
   background: transparent;
   border: none;
   color: var(--ink-secondary);
   font-family: inherit;
-  font-size: 0.73rem;
+  font-size: 0.70rem;
   font-weight: 700;
-  padding: 5px 10px;
+  padding: 4px 7.5px;
   border-radius: var(--radius-full);
   cursor: pointer;
   transition: all 0.15s ease;
+  white-space: nowrap !important; /* CRITICAL: Never break letters vertically */
+  flex-shrink: 0;
+  line-height: 1.1;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .tab-icon {
-  width: 13px;
-  height: 13px;
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
 }
 
 .tab-btn:hover {
@@ -443,6 +490,41 @@ body {
   background: var(--ink-primary);
   color: #FFFFFF;
   box-shadow: 0 2px 6px rgba(39, 44, 43, 0.2);
+}
+
+/* Mobile Screens Optimization (Galaxy S, iPhone, foldables) */
+@media (max-width: 380px) {
+  .stage-bar {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    gap: 4px;
+  }
+  .status-indicator {
+    padding: 3.5px 7px;
+    max-width: 105px;
+  }
+  .status-text {
+    font-size: 0.66rem;
+  }
+  .tab-btn {
+    padding: 3.5px 5.5px;
+    font-size: 0.66rem;
+    gap: 2px;
+  }
+  .tab-icon {
+    width: 10px;
+    height: 10px;
+  }
+}
+
+@media (max-width: 330px) {
+  .status-indicator {
+    max-width: 85px;
+  }
+  .tab-icon {
+    display: none; /* Hide icon on ultra-narrow phones to ensure 100% clean horizontal text */
+  }
 }
 
 /* 3. Daily Quote Card */

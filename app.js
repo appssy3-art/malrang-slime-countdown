@@ -1,164 +1,17 @@
 import * as THREE from 'three';
 
 // ==========================================
-// 0. Internationalization (i18n: Korean / English)
+// 1. Dynamic D-Day & Live Clock System
 // ==========================================
 const nowInit = new Date();
 const targetYear = nowInit.getFullYear();
 
-const I18N = {
-  ko: {
-    langBtnText: 'EN',
-    langBtnTitle: 'Switch to English',
-    defaultTitle: (year) => `${year} 연말까지`,
-    editDday: '디데이 변경',
-    weekdays: ['일', '월', '화', '수', '목', '금', '토'],
-    formatDate: (now) => `${now.getMonth() + 1}월 ${now.getDate()}일 (${I18N.ko.weekdays[now.getDay()]})`,
-    formatQuoteDate: (now) => `${now.getMonth() + 1}월 ${now.getDate()}일`,
-    tabWalk: '산책',
-    tabClimb: '벽타기',
-    tabSleep: '낮잠',
-    tabAuto: '자율',
-    quoteBadge: '오늘의 한마디',
-    nextQuote: '다른 한마디',
-    copyQuote: '문구 복사',
-    appInfo: '말랑이를 마우스로 잡거나 벽에 던져보세요 · [디데이 변경]으로 나만의 기념일 설정 가능',
-    modalTitle: '디데이 설정',
-    presetLabel: '원터치 추천 프리셋',
-    labelDdayTitle: '디데이 제목',
-    labelDdayDate: '목표 날짜',
-    titlePlaceholder: '예: 2026 연말까지, 우리 100일',
-    shareBtn: '공유 링크 복사',
-    saveBtn: '적용하기',
-    presets: {
-      p1: { name: '🎆 2026 연말', title: '2026 연말까지' },
-      p2: { name: '🎄 크리스마스', title: '크리스마스까지' },
-      p3: { name: '🌅 2027 새해', title: '2027 새해까지' },
-      p4: { name: '🎂 생일', title: '내 생일까지' },
-      p5: { name: '💖 기념일', title: '우리의 기념일' },
-    },
-    toastSaved: '디데이가 설정되었습니다! ✨',
-    toastSelectDate: '날짜를 선택해 주세요!',
-    toastLinkCopied: '나만의 디데이 공유 링크가 복사되었어요! 🔗',
-    toastLinkFailed: '링크 복사에 실패했습니다.',
-    toastQuoteCopied: '오늘의 한마디를 복사했어요! 📋',
-    toastQuoteFailed: '복사에 실패했어요.',
-    defaultCustomTitle: '특별한 날까지',
-    quotes: [
-      '오늘도 말랑하고 유연하게! 어떤 일이 와도 젤리처럼 가볍게 튕겨내 버리자~',
-      '조급해하지 마. 네 페이스대로 젤리처럼 통통 나아가면 돼!',
-      '가끔은 나처럼 바닥에 퍼져서 아무 생각 없이 푹 쉬는 것도 중요해.',
-      '네가 생각하는 것보다 넌 훨씬 빛나고 맑게 멋진 사람이야!',
-      '오늘 할 일이 많아도 괜찮아. 하나씩 몽글몽글 해결하면 금방 끝나!',
-      '여기까지 버텨온 것만으로도 이미 대단해. 토닥토닥!',
-      '넘어져도 젤리처럼 다시 탱글하게 일어나면 그만이야. 화이팅!'
-    ],
-    status: {
-      bouncing: '통통 튀는 중',
-      walking: '통통 산책 중',
-      climbing: '벽 기어오르는 중',
-      sleeping: '조용히 낮잠 중',
-      idle: '말랑하게 대기 중',
-      grabbed: '잡혀서 버둥거리는 중',
-      flying: '시원하게 날아가는 중!',
-      wallHop: '벽에서 폴짝!',
-      wakeUp: '일어났다! 탱글!'
-    },
-    lines: {
-      init: '안녕! 나 잡아서 흔들거나 던져봐~ 탱글!',
-      walk: ['통통통~ 산책 중이야!', '어디까지 갈 수 있나 볼까~', '말랑한 산책 타임!'],
-      climb: ['벽에 찰싹! 기어올라간다~', '영차영차, 젤리 파워로 벽 타기!', '유리에 찰싹 붙었어!'],
-      grab: ['으악! 잡혔다~ 놓아줘어!', '간지러워! 흔들지 마~ 탱글!', '던지면 날아간다?!'],
-      poke: ['간지러워~ 탱글!', '헤헤 기분 좋다!', '말랑말랑하지?'],
-      sleep: ['Zzz… 연말까지 꿈나라 여행 중…', '말랑… 조용히 충전 중이야…', '졸려… 건들지 마아…'],
-      land: ['출렁! 착지 성공~', '탱글! 젤리라서 안 아파!']
-    }
-  },
-  en: {
-    langBtnText: 'KR',
-    langBtnTitle: '한국어로 전환',
-    defaultTitle: (year) => `Until End of ${year}`,
-    editDday: 'Edit D-Day',
-    weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
-    months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
-    formatDate: (now) => `${I18N.en.months[now.getMonth()]} ${now.getDate()} (${I18N.en.weekdays[now.getDay()]})`,
-    formatQuoteDate: (now) => `${I18N.en.months[now.getMonth()]} ${now.getDate()}`,
-    tabWalk: 'Walk',
-    tabClimb: 'Climb',
-    tabSleep: 'Nap',
-    tabAuto: 'Auto',
-    quoteBadge: 'Daily Quote',
-    nextQuote: 'Next Quote',
-    copyQuote: 'Copy Text',
-    appInfo: 'Touch or toss Malrang the Slime! · Click [Edit D-Day] to set your countdown',
-    modalTitle: 'D-Day Settings',
-    presetLabel: 'Quick Presets',
-    labelDdayTitle: 'D-Day Title',
-    labelDdayDate: 'Target Date',
-    titlePlaceholder: 'e.g. End of 2026, Birthday, Vacation',
-    shareBtn: 'Copy Share Link',
-    saveBtn: 'Apply',
-    presets: {
-      p1: { name: '🎆 End of 2026', title: 'Until End of 2026' },
-      p2: { name: '🎄 Christmas', title: 'Christmas' },
-      p3: { name: '🌅 New Year 2027', title: 'New Year 2027' },
-      p4: { name: '🎂 Birthday', title: 'My Birthday' },
-      p5: { name: '💖 Anniversary', title: 'Our Anniversary' },
-    },
-    toastSaved: 'D-Day has been set! ✨',
-    toastSelectDate: 'Please select a date!',
-    toastLinkCopied: 'Share link copied to clipboard! 🔗',
-    toastLinkFailed: 'Failed to copy share link.',
-    toastQuoteCopied: 'Daily quote copied! 📋',
-    toastQuoteFailed: 'Failed to copy quote.',
-    defaultCustomTitle: 'My Special Day',
-    quotes: [
-      'Stay soft and flexible today! Bounce back from anything like jelly~',
-      'No need to rush. Bounce forward at your own gentle pace!',
-      'Sometimes it is important to just melt on the floor and rest with zero thoughts.',
-      'You are so much brighter, clearer, and more amazing than you think!',
-      'Lots to do today? No worries. Take it one soft little bubble at a time!',
-      'Just getting this far is already incredible. Proud of you!',
-      'Even if you tumble, you will bounce right back up like mochi. You got this!'
-    ],
-    status: {
-      bouncing: 'Bouncing around',
-      walking: 'Out for a walk',
-      climbing: 'Climbing wall',
-      sleeping: 'Sleeping soundly',
-      idle: 'Relaxing',
-      grabbed: 'Caught! Squirming~',
-      flying: 'Flying high in the air!',
-      wallHop: 'Wall hop!',
-      wakeUp: 'Woke up! Boing!'
-    },
-    lines: {
-      init: 'Hi! Grab and shake or toss me~ Boing!',
-      walk: ['Bouncing along on a stroll!', 'Wonder how far I can go~', 'Soft and squishy walk time!'],
-      climb: ['Stuck to the wall! Scaling up~', 'Heave-ho! Climbing with jelly power!', 'Suctioned right onto the glass!'],
-      grab: ['Whoa! You caught me~ let go!', 'Tickles! Do not shake me~ boing!', 'Throw me and I will fly?!'],
-      poke: ['Ticklish~ boing!', 'Hehe, feels good!', 'Squishy and soft, right?'],
-      sleep: ['Zzz… dreaming peacefully…', 'Squish… recharging quietly…', 'Sleepy… do not poke me…'],
-      land: ['Splat! Landed safe~', 'Boing! I am made of jelly, no pain!']
-    }
-  }
-};
-
-let currentLang = localStorage.getItem('app_lang');
-if (!currentLang) {
-  const browserLang = (navigator.language || navigator.userLanguage || '').toLowerCase();
-  currentLang = browserLang.startsWith('ko') ? 'ko' : 'en';
-}
-
-let currentMoodKey = 'bouncing';
-
-// ==========================================
-// 1. Dynamic D-Day & Live Clock System
-// ==========================================
+// Check URL Params or LocalStorage for Custom D-Day
 const urlParams = new URLSearchParams(window.location.search);
+const defaultTitle = `${targetYear} 연말까지`;
 const defaultDateStr = `${targetYear}-12-31`;
 
-let customTitle = urlParams.get('title') || localStorage.getItem('dday_title') || I18N[currentLang].defaultTitle(targetYear);
+let customTitle = urlParams.get('title') || localStorage.getItem('dday_title') || defaultTitle;
 let customDateStr = urlParams.get('date') || localStorage.getItem('dday_date') || defaultDateStr;
 
 let targetDate = new Date(`${customDateStr}T23:59:59.999`);
@@ -167,6 +20,8 @@ const elDday = document.getElementById('dday-badge');
 const elTargetLabel = document.getElementById('target-label');
 const elClockMain = document.getElementById('clock-main');
 const elClockDate = document.getElementById('clock-date');
+
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 function pad2(n) {
   return String(n).padStart(2, '0');
@@ -203,7 +58,7 @@ function updateClockAndDday() {
 
   if (elClockMain) elClockMain.textContent = `${hours}:${minutes}:${seconds}`;
   if (elClockDate) {
-    elClockDate.textContent = I18N[currentLang].formatDate(now);
+    elClockDate.textContent = `${now.getMonth() + 1}월 ${now.getDate()}일 (${WEEKDAYS[now.getDay()]})`;
   }
 }
 
@@ -251,11 +106,11 @@ document.querySelectorAll('.preset-chip').forEach((chip) => {
 // Save Custom D-Day
 if (btnSaveDday) {
   btnSaveDday.addEventListener('click', () => {
-    const newTitle = inputDdayTitle.value.trim() || I18N[currentLang].defaultCustomTitle;
+    const newTitle = inputDdayTitle.value.trim() || '특별한 날까지';
     const newDateStr = inputDdayDate.value;
 
     if (!newDateStr) {
-      showToast(I18N[currentLang].toastSelectDate);
+      showToast('날짜를 선택해 주세요!');
       return;
     }
 
@@ -268,7 +123,7 @@ if (btnSaveDday) {
 
     updateClockAndDday();
     closeModal();
-    showToast(I18N[currentLang].toastSaved);
+    showToast('디데이가 설정되었습니다! ✨');
     spawnParticle('heart');
   });
 }
@@ -284,8 +139,8 @@ if (btnShareDday) {
     shareUrl.searchParams.set('date', newDateStr);
 
     const shareData = {
-      title: `${newTitle} | ${currentLang === 'en' ? 'Slime Countdown' : '말랑이 카운트다운'}`,
-      text: `${newTitle} 🐾`,
+      title: `${newTitle} | 말랑이 카운트다운`,
+      text: `${newTitle}까지 함께 카운트다운 해요! 🐾`,
       url: shareUrl.toString()
     };
 
@@ -300,45 +155,59 @@ if (btnShareDday) {
 
     try {
       await navigator.clipboard.writeText(shareUrl.toString());
-      showToast(I18N[currentLang].toastLinkCopied);
+      showToast('나만의 디데이 공유 링크가 복사되었어요! 🔗');
     } catch {
-      showToast(I18N[currentLang].toastLinkFailed);
+      showToast('링크 복사에 실패했습니다.');
     }
   });
 }
 
 // ==========================================
-// 2. Daily Uplifting Quotes & Language Switcher
+// 2. Daily Uplifting Quotes
 // ==========================================
+const QUOTES = [
+  '오늘도 말랑하고 유연하게! 어떤 일이 와도 젤리처럼 가볍게 튕겨내 버리자~',
+  '조급해하지 마. 네 페이스대로 젤리처럼 통통 나아가면 돼!',
+  '가끔은 나처럼 바닥에 퍼져서 아무 생각 없이 푹 쉬는 것도 중요해.',
+  '네가 생각하는 것보다 넌 훨씬 빛나고 맑게 멋진 사람이야!',
+  '오늘 할 일이 많아도 괜찮아. 하나씩 몽글몽글 해결하면 금방 끝나!',
+  '여기까지 버텨온 것만으로도 이미 대단해. 토닥토닥!',
+  '넘어져도 젤리처럼 다시 탱글하게 일어나면 그만이야. 화이팅!'
+];
+
+const LINES = {
+  walk: ['통통통~ 산책 중이야!', '어디까지 갈 수 있나 볼까~', '말랑한 산책 타임!'],
+  climb: ['벽에 찰싹! 기어올라간다~', '영차영차, 젤리 파워로 벽 타기!', '유리에 찰싹 붙었어!'],
+  grab: ['으악! 잡혔다~ 놓아줘어!', '간지러워! 흔들지 마~ 탱글!', '던지면 날아간다?!'],
+  sleep: ['Zzz… 연말까지 꿈나라 여행 중…', '말랑… 조용히 충전 중이야…', '졸려… 건들지 마아…'],
+  land: ['출렁! 착지 성공~', '탱글! 젤리라서 안 아파!']
+};
+
 const elQuoteDate = document.getElementById('quote-date');
 const elDailyQuote = document.getElementById('daily-quote');
 const elSpeechText = document.getElementById('speech-text');
 const btnNextQuote = document.getElementById('btn-next-quote');
 const btnCopyQuote = document.getElementById('btn-copy-quote');
 const elToast = document.getElementById('toast');
-const moodStatus = document.getElementById('mood-status');
-const btnLangToggle = document.getElementById('btn-lang-toggle');
 
 function getDayOfYear(date) {
   const start = new Date(date.getFullYear(), 0, 0);
   return Math.floor((date - start) / 86400000);
 }
 
-let quoteIdx = getDayOfYear(nowInit) % I18N.ko.quotes.length;
+let quoteIdx = getDayOfYear(nowInit) % QUOTES.length;
 
 function renderQuote() {
   const today = new Date();
-  if (elQuoteDate) elQuoteDate.textContent = I18N[currentLang].formatQuoteDate(today);
-  const activeQuotes = I18N[currentLang].quotes;
-  if (elDailyQuote) elDailyQuote.textContent = `"${activeQuotes[quoteIdx % activeQuotes.length]}"`;
+  if (elQuoteDate) elQuoteDate.textContent = `${today.getMonth() + 1}월 ${today.getDate()}일`;
+  if (elDailyQuote) elDailyQuote.textContent = `"${QUOTES[quoteIdx]}"`;
 }
 
 renderQuote();
 
 if (btnNextQuote) {
   btnNextQuote.addEventListener('click', () => {
-    const activeQuotes = I18N[currentLang].quotes;
-    quoteIdx = (quoteIdx + 1) % activeQuotes.length;
+    quoteIdx = (quoteIdx + 1) % QUOTES.length;
     renderQuote();
   });
 }
@@ -353,118 +222,13 @@ function showToast(msg) {
 if (btnCopyQuote) {
   btnCopyQuote.addEventListener('click', async () => {
     try {
-      const activeQuotes = I18N[currentLang].quotes;
-      await navigator.clipboard.writeText(activeQuotes[quoteIdx % activeQuotes.length]);
-      showToast(I18N[currentLang].toastQuoteCopied);
+      await navigator.clipboard.writeText(QUOTES[quoteIdx]);
+      showToast('오늘의 한마디를 복사했어요!');
     } catch {
-      showToast(I18N[currentLang].toastQuoteFailed);
+      showToast('복사에 실패했어요.');
     }
   });
 }
-
-function setMoodStatus(key) {
-  currentMoodKey = key;
-  if (moodStatus && I18N[currentLang].status[key]) {
-    moodStatus.textContent = I18N[currentLang].status[key];
-  }
-}
-
-function applyLanguage(lang) {
-  currentLang = lang;
-  localStorage.setItem('app_lang', lang);
-  document.documentElement.lang = lang;
-  
-  const dict = I18N[lang];
-  const otherLang = lang === 'ko' ? 'en' : 'ko';
-  const otherDict = I18N[otherLang];
-
-  // Button indicators
-  const elLangIndicator = document.getElementById('lang-indicator');
-  if (elLangIndicator) elLangIndicator.textContent = dict.langBtnText;
-  if (btnLangToggle) btnLangToggle.title = dict.langBtnTitle;
-
-  // Header & Buttons
-  const elTextEditDday = document.getElementById('text-edit-dday');
-  if (elTextEditDday) elTextEditDday.textContent = dict.editDday;
-
-  // If customTitle matches default or preset in other language, convert it
-  if (customTitle === otherDict.defaultTitle(targetYear)) {
-    customTitle = dict.defaultTitle(targetYear);
-  } else {
-    for (const key of ['p1', 'p2', 'p3', 'p4', 'p5']) {
-      if (customTitle === otherDict.presets[key].title) {
-        customTitle = dict.presets[key].title;
-        break;
-      }
-    }
-  }
-
-  // Action Tabs
-  const elTextTabWalk = document.getElementById('text-tab-walk');
-  const elTextTabClimb = document.getElementById('text-tab-climb');
-  const elTextTabSleep = document.getElementById('text-tab-sleep');
-  const elTextTabAuto = document.getElementById('text-tab-auto');
-  if (elTextTabWalk) elTextTabWalk.textContent = dict.tabWalk;
-  if (elTextTabClimb) elTextTabClimb.textContent = dict.tabClimb;
-  if (elTextTabSleep) elTextTabSleep.textContent = dict.tabSleep;
-  if (elTextTabAuto) elTextTabAuto.textContent = dict.tabAuto;
-
-  // Quotes card
-  const elTextQuoteBadge = document.getElementById('text-quote-badge');
-  const elTextNextQuote = document.getElementById('text-next-quote');
-  const elTextCopyQuote = document.getElementById('text-copy-quote');
-  if (elTextQuoteBadge) elTextQuoteBadge.textContent = dict.quoteBadge;
-  if (elTextNextQuote) elTextNextQuote.textContent = dict.nextQuote;
-  if (elTextCopyQuote) elTextCopyQuote.textContent = dict.copyQuote;
-
-  // App Footer
-  const elTextAppInfo = document.getElementById('text-app-info');
-  if (elTextAppInfo) elTextAppInfo.textContent = dict.appInfo;
-
-  // Modal UI
-  const elTextModalTitle = document.getElementById('text-modal-title');
-  const elTextPresetLabel = document.getElementById('text-preset-label');
-  const elTextLabelDdayTitle = document.getElementById('text-label-dday-title');
-  const elTextLabelDdayDate = document.getElementById('text-label-dday-date');
-  const elInputDdayTitle = document.getElementById('input-dday-title');
-  const elTextShareDday = document.getElementById('text-share-dday');
-  const elTextSaveDday = document.getElementById('text-save-dday');
-
-  if (elTextModalTitle) elTextModalTitle.textContent = dict.modalTitle;
-  if (elTextPresetLabel) elTextPresetLabel.textContent = dict.presetLabel;
-  if (elTextLabelDdayTitle) elTextLabelDdayTitle.textContent = dict.labelDdayTitle;
-  if (elTextLabelDdayDate) elTextLabelDdayDate.textContent = dict.labelDdayDate;
-  if (elInputDdayTitle) elInputDdayTitle.placeholder = dict.titlePlaceholder;
-  if (elTextShareDday) elTextShareDday.textContent = dict.shareBtn;
-  if (elTextSaveDday) elTextSaveDday.textContent = dict.saveBtn;
-
-  // Update preset buttons data and text
-  document.querySelectorAll('.preset-chip').forEach((chip) => {
-    const key = chip.dataset.key;
-    if (key && dict.presets[key]) {
-      chip.textContent = dict.presets[key].name;
-      chip.dataset.title = dict.presets[key].title;
-    }
-  });
-
-  // Re-render D-Day, Clock, Mood Status, and Daily Quote
-  updateClockAndDday();
-  renderQuote();
-  setMoodStatus(currentMoodKey);
-  if (elSpeechText) elSpeechText.textContent = dict.lines.init;
-}
-
-if (btnLangToggle) {
-  btnLangToggle.addEventListener('click', () => {
-    const nextLang = currentLang === 'ko' ? 'en' : 'ko';
-    applyLanguage(nextLang);
-    showToast(nextLang === 'en' ? 'Switched to English 🇺🇸' : '한국어로 변경되었습니다 🇰🇷');
-    spawnParticle('star');
-  });
-}
-
-// Initialize active language
-applyLanguage(currentLang);
 
 // ==========================================
 // 3. Three.js 3D Translucent Glossy Slime
@@ -588,19 +352,9 @@ const slimeBody = new THREE.Mesh(bodyGeo, jellyMat);
 slimeBody.renderOrder = 2;
 slimeGroup.add(slimeBody);
 
-// Little Stubby Jelly Arms
-const armGeo = new THREE.CapsuleGeometry(0.16, 0.22, 8, 16);
-const armL = new THREE.Mesh(armGeo, jellyMat);
-armL.position.set(-1.02, -0.06, 0.18);
-armL.rotation.z = 0.65;
-armL.renderOrder = 2;
-slimeGroup.add(armL);
-
-const armR = new THREE.Mesh(armGeo, jellyMat);
-armR.position.set(1.02, -0.06, 0.18);
-armR.rotation.z = -0.65;
-armR.renderOrder = 2;
-slimeGroup.add(armR);
+// Pure Chubby Mochi Slime (No protruding side stumps)
+const armL = new THREE.Group();
+const armR = new THREE.Group();
 
 // ==========================================
 // 3b. Ultimate Kawaii Glass-Drop Mascot Eyes System
@@ -999,16 +753,16 @@ function startWalk() {
   const dir = state.x > bounds.halfW * 0.5 ? -1 : state.x < -bounds.halfW * 0.5 ? 1 : Math.random() < 0.5 ? -1 : 1;
   state.vx = dir * (1.35 + Math.random() * 0.6);
   state.targetRotY = dir > 0 ? 0.32 : -0.32;
-  setMoodStatus('walking');
-  if (Math.random() < 0.55) setSpeech(pick(I18N[currentLang].lines.walk));
+  if (moodStatus) moodStatus.textContent = '통통 산책 중';
+  if (Math.random() < 0.55) setSpeech(pick(LINES.walk));
 }
 
 function startClimb() {
   state.action = 'climb';
   state.climbSide = state.x >= 0 ? 1 : -1;
   state.actionTimer = 5.0;
-  setMoodStatus('climbing');
-  setSpeech(pick(I18N[currentLang].lines.climb));
+  if (moodStatus) moodStatus.textContent = '벽 기어오르는 중';
+  setSpeech(pick(LINES.climb));
 }
 
 function startSleep() {
@@ -1017,8 +771,8 @@ function startSleep() {
   state.vy = 0;
   state.targetRotY = 0;
   if (stageCard) stageCard.classList.add('is-sleeping');
-  setMoodStatus('sleeping');
-  setSpeech(pick(I18N[currentLang].lines.sleep));
+  if (moodStatus) moodStatus.textContent = '조용히 낮잠 중';
+  setSpeech(pick(LINES.sleep));
 }
 
 function wakeFromSleep() {
@@ -1065,7 +819,7 @@ if (btnAuto) {
     updateButtons();
     state.action = 'idle';
     state.actionTimer = 1.2;
-    setMoodStatus('idle');
+    if (moodStatus) moodStatus.textContent = '말랑하게 대기 중';
   });
 }
 
@@ -1111,8 +865,8 @@ canvas.addEventListener('pointerdown', (e) => {
     prevPointerWorld.set(worldPt.x, worldPt.y);
     pointerVel.set(0, 0);
     applySquash(1.28);
-    setMoodStatus('grabbed');
-    setSpeech(pick(I18N[currentLang].lines.grab));
+    if (moodStatus) moodStatus.textContent = '잡혀서 버둥거리는 중';
+    setSpeech(pick(LINES.grab));
     spawnParticle('bubble');
 
     // Tactile Vibration on Mobile
@@ -1160,14 +914,14 @@ function releaseSlime(e) {
     spawnParticle('heart');
     setTimeout(() => spawnParticle('star'), 80);
     setTimeout(() => spawnParticle('bubble'), 160);
-    setSpeech(pick(I18N[currentLang].lines.poke));
+    setSpeech(pick(['간지러워~ 탱글!', '헤헤 기분 좋다!', '말랑말랑하지?']));
     if (navigator.vibrate) navigator.vibrate([15, 10, 20]);
   } else {
     // Powerful Toss & Splat!
     state.action = 'fall';
     state.vx = THREE.MathUtils.clamp(pointerVel.x, -7.5, 7.5);
     state.vy = THREE.MathUtils.clamp(pointerVel.y, -5, 8.5);
-    setMoodStatus('flying');
+    if (moodStatus) moodStatus.textContent = '시원하게 날아가는 중!';
     if (navigator.vibrate) navigator.vibrate(30);
   }
 }
@@ -1226,7 +980,7 @@ function animate(now) {
         wakeFromSleep();
         state.action = 'idle';
         state.actionTimer = 2.0;
-        setMoodStatus('wakeUp');
+        if (moodStatus) moodStatus.textContent = '일어났다! 탱글!';
       }
     }
   } else if (state.action === 'climb') {
@@ -1268,7 +1022,7 @@ function animate(now) {
         state.rotZ = 0;
         state.targetRotY = 0;
         applySquash(0.85);
-        setMoodStatus('wallHop');
+        if (moodStatus) moodStatus.textContent = '벽에서 폴짝!';
         spawnParticle('star');
       }
     }
@@ -1312,14 +1066,14 @@ function animate(now) {
         state.vy = -state.vy * 0.32;
         state.vx *= 0.6;
         applySquash(0.64);
-        if (Math.random() < 0.5) setSpeech(pick(I18N[currentLang].lines.land));
+        if (Math.random() < 0.5) setSpeech(pick(LINES.land));
       } else {
         state.vy = 0;
         state.vx = 0;
         applySquash(0.72);
         state.action = state.mode === 'walk' ? 'walk' : state.mode === 'climb' ? 'climb' : 'idle';
         state.actionTimer = 2.0 + Math.random() * 2.0;
-        setMoodStatus('idle');
+        if (moodStatus) moodStatus.textContent = '말랑하게 대기 중';
         if (state.action === 'walk') startWalk();
         if (state.action === 'climb') startClimb();
       }
@@ -1349,7 +1103,7 @@ function animate(now) {
       state.action = 'idle';
       state.vx = 0;
       state.actionTimer = 2.2 + Math.random() * 2.0;
-      setMoodStatus('idle');
+      if (moodStatus) moodStatus.textContent = '말랑하게 대기 중';
     }
   } else {
     // Idle breathing
@@ -1389,8 +1143,8 @@ function animate(now) {
     state.sz = state.sx;
   }
 
-  // Apply transforms (Scaled to cute, nimble companion size)
-  const COMPACT_SCALE = 0.70;
+  // Apply transforms (Scaled to cute, petite companion size)
+  const COMPACT_SCALE = 0.50;
   state.rotY = THREE.MathUtils.lerp(state.rotY, state.targetRotY, dt * 6);
   slimeGroup.position.set(state.x, state.y, 0);
   slimeGroup.rotation.set(0, state.rotY, state.rotZ);
@@ -1398,7 +1152,7 @@ function animate(now) {
 
   // Update shadow
   const heightAboveFloor = Math.max(0, state.y - bounds.floorY);
-  const shadowScale = Math.max(0.20, 0.52 - heightAboveFloor * 0.18) * state.sx;
+  const shadowScale = Math.max(0.16, 0.40 - heightAboveFloor * 0.14) * state.sx;
   shadowMesh.position.set(state.x, bounds.floorY - 0.42, -0.1);
   shadowMesh.scale.set(shadowScale, shadowScale * 0.3, 1);
   shadowMesh.material.opacity = Math.max(0.02, 0.12 - heightAboveFloor * 0.04);
