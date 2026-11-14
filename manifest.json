@@ -1,0 +1,18 @@
+{
+  "name": "설기의 연말 카운트다운",
+  "short_name": "설기 D-Day",
+  "description": "도도한 하얀 강아지 설기가 알려주는 12월 말까지의 카운트다운과 하루 한마디",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#FAF7F2",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

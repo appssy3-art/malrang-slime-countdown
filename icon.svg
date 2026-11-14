@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="slimeGrad" cx="38%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#D7FFF4"/>
+      <stop offset="55%" stop-color="#86F2D6"/>
+      <stop offset="100%" stop-color="#4BD6B4"/>
+    </radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="32" fill="#FAF7F2"/>
+  <path d="M24 88 C20 56, 38 30, 64 30 C90 30, 108 56, 104 88 C102 102, 86 106, 64 106 C42 106, 26 102, 24 88 Z" fill="url(#slimeGrad)" stroke="#2D4A43" stroke-width="3.5"/>
+  <!-- Glossy highlights -->
+  <ellipse cx="45" cy="46" rx="11" ry="5" transform="rotate(-25 45 46)" fill="#FFFFFF" opacity="0.85"/>
+  <circle cx="36" cy="57" r="3.5" fill="#FFFFFF" opacity="0.75"/>
+  <!-- Cute face -->
+  <circle cx="49" cy="68" r="4.5" fill="#23332F"/>
+  <circle cx="47.5" cy="66.5" r="1.5" fill="#FFFFFF"/>
+  <circle cx="79" cy="68" r="4.5" fill="#23332F"/>
+  <circle cx="77.5" cy="66.5" r="1.5" fill="#FFFFFF"/>
+  <ellipse cx="39" cy="76" rx="5.5" ry="3" fill="#FF9AA8" opacity="0.7"/>
+  <ellipse cx="89" cy="76" rx="5.5" ry="3" fill="#FF9AA8" opacity="0.7"/>
+  <path d="M58 73 Q61 78 64 74 Q67 78 70 73" fill="none" stroke="#23332F" stroke-width="3" stroke-linecap="round"/>
+</svg>

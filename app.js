@@ -1,0 +1,1180 @@
+import * as THREE from 'three';
+
+// ==========================================
+// 1. Dynamic D-Day & Live Clock System
+// ==========================================
+const nowInit = new Date();
+const targetYear = nowInit.getFullYear();
+
+// Check URL Params or LocalStorage for Custom D-Day
+const urlParams = new URLSearchParams(window.location.search);
+const defaultTitle = `${targetYear} 연말까지`;
+const defaultDateStr = `${targetYear}-12-31`;
+
+let customTitle = urlParams.get('title') || localStorage.getItem('dday_title') || defaultTitle;
+let customDateStr = urlParams.get('date') || localStorage.getItem('dday_date') || defaultDateStr;
+
+let targetDate = new Date(`${customDateStr}T23:59:59.999`);
+
+const elDday = document.getElementById('dday-badge');
+const elTargetLabel = document.getElementById('target-label');
+const elClockMain = document.getElementById('clock-main');
+const elClockDate = document.getElementById('clock-date');
+
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+let currentDiffDays = 0;
+
+function updateClockAndDday() {
+  const now = new Date();
+  
+  if (elTargetLabel) {
+    elTargetLabel.textContent = customTitle;
+  }
+
+  // 1. Core Hero: D-Day calculation
+  const targetMidnight = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate(), 23, 59, 59, 999);
+  const nowMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  currentDiffDays = Math.ceil((targetMidnight.getTime() - nowMidnight.getTime()) / (1000 * 60 * 60 * 24)) - 1;
+
+  if (elDday) {
+    if (currentDiffDays === 0) {
+      elDday.textContent = 'D-DAY!';
+    } else if (currentDiffDays > 0) {
+      elDday.textContent = `D-${currentDiffDays}`;
+    } else {
+      elDday.textContent = `D+${Math.abs(currentDiffDays)}`;
+    }
+  }
+
+  // 2. Sub Clock & Date (HH:MM:SS)
+  const hours = pad2(now.getHours());
+  const minutes = pad2(now.getMinutes());
+  const seconds = pad2(now.getSeconds());
+
+  if (elClockMain) elClockMain.textContent = `${hours}:${minutes}:${seconds}`;
+  if (elClockDate) {
+    elClockDate.textContent = `${now.getMonth() + 1}월 ${now.getDate()}일 (${WEEKDAYS[now.getDay()]})`;
+  }
+}
+
+updateClockAndDday();
+setInterval(updateClockAndDday, 1000);
+
+// ==========================================
+// 1b. D-Day Settings Modal & Sharing
+// ==========================================
+const btnOpenDdayModal = document.getElementById('btn-open-dday-modal');
+const btnCloseDdayModal = document.getElementById('btn-close-dday-modal');
+const ddayModal = document.getElementById('dday-modal');
+const inputDdayTitle = document.getElementById('input-dday-title');
+const inputDdayDate = document.getElementById('input-dday-date');
+const btnSaveDday = document.getElementById('btn-save-dday');
+const btnShareDday = document.getElementById('btn-share-dday');
+
+function openModal() {
+  inputDdayTitle.value = customTitle;
+  inputDdayDate.value = customDateStr;
+  ddayModal.classList.add('show');
+}
+
+function closeModal() {
+  ddayModal.classList.remove('show');
+}
+
+if (btnOpenDdayModal) btnOpenDdayModal.addEventListener('click', openModal);
+if (btnCloseDdayModal) btnCloseDdayModal.addEventListener('click', closeModal);
+
+if (ddayModal) {
+  ddayModal.addEventListener('click', (e) => {
+    if (e.target === ddayModal) closeModal();
+  });
+}
+
+// Preset Chips
+document.querySelectorAll('.preset-chip').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    inputDdayTitle.value = chip.dataset.title;
+    inputDdayDate.value = chip.dataset.date;
+  });
+});
+
+// Save Custom D-Day
+if (btnSaveDday) {
+  btnSaveDday.addEventListener('click', () => {
+    const newTitle = inputDdayTitle.value.trim() || '특별한 날까지';
+    const newDateStr = inputDdayDate.value;
+
+    if (!newDateStr) {
+      showToast('날짜를 선택해 주세요!');
+      return;
+    }
+
+    customTitle = newTitle;
+    customDateStr = newDateStr;
+    targetDate = new Date(`${newDateStr}T23:59:59.999`);
+
+    localStorage.setItem('dday_title', customTitle);
+    localStorage.setItem('dday_date', customDateStr);
+
+    updateClockAndDday();
+    closeModal();
+    showToast('디데이가 설정되었습니다! ✨');
+    spawnParticle('heart');
+  });
+}
+
+// Share Link Generation (Supports Mobile Native Share Sheet & Clipboard)
+if (btnShareDday) {
+  btnShareDday.addEventListener('click', async () => {
+    const newTitle = inputDdayTitle.value.trim() || customTitle;
+    const newDateStr = inputDdayDate.value || customDateStr;
+    
+    const shareUrl = new URL(window.location.origin + window.location.pathname);
+    shareUrl.searchParams.set('title', newTitle);
+    shareUrl.searchParams.set('date', newDateStr);
+
+    const shareData = {
+      title: `${newTitle} | 말랑이 카운트다운`,
+      text: `${newTitle}까지 함께 카운트다운 해요! 🐾`,
+      url: shareUrl.toString()
+    };
+
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') return; // User closed share sheet
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareUrl.toString());
+      showToast('나만의 디데이 공유 링크가 복사되었어요! 🔗');
+    } catch {
+      showToast('링크 복사에 실패했습니다.');
+    }
+  });
+}
+
+// ==========================================
+// 2. Daily Uplifting Quotes
+// ==========================================
+const QUOTES = [
+  '오늘도 말랑하고 유연하게! 어떤 일이 와도 젤리처럼 가볍게 튕겨내 버리자~',
+  '조급해하지 마. 네 페이스대로 젤리처럼 통통 나아가면 돼!',
+  '가끔은 나처럼 바닥에 퍼져서 아무 생각 없이 푹 쉬는 것도 중요해.',
+  '네가 생각하는 것보다 넌 훨씬 빛나고 맑게 멋진 사람이야!',
+  '오늘 할 일이 많아도 괜찮아. 하나씩 몽글몽글 해결하면 금방 끝나!',
+  '여기까지 버텨온 것만으로도 이미 대단해. 토닥토닥!',
+  '넘어져도 젤리처럼 다시 탱글하게 일어나면 그만이야. 화이팅!'
+];
+
+const LINES = {
+  walk: ['통통통~ 산책 중이야!', '어디까지 갈 수 있나 볼까~', '말랑한 산책 타임!'],
+  climb: ['벽에 찰싹! 기어올라간다~', '영차영차, 젤리 파워로 벽 타기!', '유리에 찰싹 붙었어!'],
+  grab: ['으악! 잡혔다~ 놓아줘어!', '간지러워! 흔들지 마~ 탱글!', '던지면 날아간다?!'],
+  sleep: ['Zzz… 연말까지 꿈나라 여행 중…', '말랑… 조용히 충전 중이야…', '졸려… 건들지 마아…'],
+  land: ['출렁! 착지 성공~', '탱글! 젤리라서 안 아파!']
+};
+
+const elQuoteDate = document.getElementById('quote-date');
+const elDailyQuote = document.getElementById('daily-quote');
+const elSpeechText = document.getElementById('speech-text');
+const btnNextQuote = document.getElementById('btn-next-quote');
+const btnCopyQuote = document.getElementById('btn-copy-quote');
+const elToast = document.getElementById('toast');
+
+function getDayOfYear(date) {
+  const start = new Date(date.getFullYear(), 0, 0);
+  return Math.floor((date - start) / 86400000);
+}
+
+let quoteIdx = getDayOfYear(nowInit) % QUOTES.length;
+
+function renderQuote() {
+  const today = new Date();
+  if (elQuoteDate) elQuoteDate.textContent = `${today.getMonth() + 1}월 ${today.getDate()}일`;
+  if (elDailyQuote) elDailyQuote.textContent = `"${QUOTES[quoteIdx]}"`;
+}
+
+renderQuote();
+
+if (btnNextQuote) {
+  btnNextQuote.addEventListener('click', () => {
+    quoteIdx = (quoteIdx + 1) % QUOTES.length;
+    renderQuote();
+  });
+}
+
+function showToast(msg) {
+  if (!elToast) return;
+  elToast.textContent = msg;
+  elToast.classList.add('show');
+  setTimeout(() => elToast.classList.remove('show'), 2000);
+}
+
+if (btnCopyQuote) {
+  btnCopyQuote.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(QUOTES[quoteIdx]);
+      showToast('오늘의 한마디를 복사했어요!');
+    } catch {
+      showToast('복사에 실패했어요.');
+    }
+  });
+}
+
+// ==========================================
+// 3. Three.js 3D Translucent Glossy Slime
+// ==========================================
+const stageCard = document.getElementById('stage-card');
+const canvas = document.getElementById('slime-canvas');
+const particlesBox = document.getElementById('particles');
+const moodStatus = document.getElementById('mood-status');
+
+const btnWalk = document.getElementById('btn-walk');
+const btnClimb = document.getElementById('btn-climb');
+const btnSleep = document.getElementById('btn-sleep');
+const btnAuto = document.getElementById('btn-auto');
+
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  alpha: true,
+  antialias: true,
+  powerPreference: 'high-performance'
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50);
+camera.position.set(0, 0.25, 8.2);
+
+// Procedural Studio Softbox Environment for Crisp Glossy Reflections
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envScene = new THREE.Scene();
+envScene.background = new THREE.Color(0xebf9f5);
+
+const softboxMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const topBox = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), softboxMat);
+topBox.position.set(0, 6, 2);
+topBox.rotation.x = Math.PI / 2.2;
+envScene.add(topBox);
+
+const leftBox = new THREE.Mesh(
+  new THREE.PlaneGeometry(6, 8),
+  new THREE.MeshBasicMaterial({ color: 0xd8fff6 })
+);
+leftBox.position.set(-6, 2, 3);
+leftBox.lookAt(0, 0, 0);
+envScene.add(leftBox);
+
+const rightBox = new THREE.Mesh(
+  new THREE.PlaneGeometry(5, 6),
+  new THREE.MeshBasicMaterial({ color: 0xffeef4 })
+);
+rightBox.position.set(6, 1, 2);
+rightBox.lookAt(0, 0, 0);
+envScene.add(rightBox);
+
+scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+pmrem.dispose();
+
+// Studio Lights
+scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+
+const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+keyLight.position.set(3.5, 5.5, 5);
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0xa8fff0, 1.4);
+rimLight.position.set(-4, 2, -3);
+scene.add(rimLight);
+
+const bottomBounce = new THREE.PointLight(0xffd6e0, 0.7, 12);
+bottomBounce.position.set(0, -3, 2);
+scene.add(bottomBounce);
+
+// Slime Root Group
+const slimeGroup = new THREE.Group();
+scene.add(slimeGroup);
+
+// 3a. Sculpted Droplet/Dome Slime Geometry (Chubby & Cute)
+const bodyGeo = new THREE.SphereGeometry(1.08, 48, 36);
+const posAttr = bodyGeo.attributes.position;
+for (let i = 0; i < posAttr.count; i++) {
+  let x = posAttr.getX(i);
+  let y = posAttr.getY(i);
+  let z = posAttr.getZ(i);
+
+  if (y > 0) {
+    const t = y / 1.08;
+    const taper = 1 - 0.12 * t * t;
+    x *= taper;
+    z *= taper;
+  } else {
+    const t = -y / 1.08;
+    const spread = 1 + 0.18 * Math.sin(t * Math.PI * 0.6);
+    x *= spread;
+    z *= spread;
+    y *= 0.82;
+  }
+  posAttr.setXYZ(i, x, y, z);
+}
+bodyGeo.computeVertexNormals();
+
+// Vibrant Glossy Candy Jelly Slime Material (100% Reliable & Translucent)
+const jellyMat = new THREE.MeshPhysicalMaterial({
+  color: 0x3af0c6,          // Luminous mint jelly
+  emissive: 0x11b58f,       // Inner warm glow
+  emissiveIntensity: 0.28,
+  transparent: true,
+  opacity: 0.88,            // Beautiful crystal jelly presence
+  roughness: 0.02,
+  metalness: 0.0,
+  clearcoat: 1.0,           // Glossy candy reflection
+  clearcoatRoughness: 0.02,
+  ior: 1.48,
+  sheen: 0.7,
+  sheenColor: new THREE.Color(0xd6fff5),
+  sheenRoughness: 0.1,
+  depthWrite: true
+});
+
+const slimeBody = new THREE.Mesh(bodyGeo, jellyMat);
+slimeBody.renderOrder = 2;
+slimeGroup.add(slimeBody);
+
+// Little Stubby Jelly Arms
+const armGeo = new THREE.CapsuleGeometry(0.16, 0.22, 8, 16);
+const armL = new THREE.Mesh(armGeo, jellyMat);
+armL.position.set(-1.02, -0.06, 0.18);
+armL.rotation.z = 0.65;
+armL.renderOrder = 2;
+slimeGroup.add(armL);
+
+const armR = new THREE.Mesh(armGeo, jellyMat);
+armR.position.set(1.02, -0.06, 0.18);
+armR.rotation.z = -0.65;
+armR.renderOrder = 2;
+slimeGroup.add(armR);
+
+// ==========================================
+// 3b. Ultimate Kawaii Glass-Drop Mascot Eyes System
+// (Warm, Loving Gaze, Pure Candy-Drop Depth & Golden Chibi Proportions)
+// ==========================================
+function createChiikawaEyeTexture(side, state = 'normal') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  const cx = 256;
+  const cy = 256;
+  const rx = 128; // Charming, perfectly proportioned oval
+  const ry = 154; // Friendly, warm vertical height
+
+  if (state === 'normal') {
+    // 1. Soft Ambient Depth Glow behind eye
+    const shadowGrad = ctx.createRadialGradient(cx, cy, rx * 0.8, cx, cy, rx * 1.12);
+    shadowGrad.addColorStop(0, 'rgba(0, 20, 15, 0.35)');
+    shadowGrad.addColorStop(1, 'rgba(0, 20, 15, 0)');
+    ctx.fillStyle = shadowGrad;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx * 1.12, ry * 1.12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Base Eyeball (Deep Rich Cocoa-Forest Tone: Warm, Not flat black!)
+    const eyeGrad = ctx.createLinearGradient(cx, cy - ry, cx, cy + ry);
+    eyeGrad.addColorStop(0, '#0c1613');     // Velvety charcoal top
+    eyeGrad.addColorStop(0.55, '#12241e');  // Rich forest tone
+    eyeGrad.addColorStop(0.85, '#1c4236');  // Glowing jade depth
+    eyeGrad.addColorStop(1, '#285e4e');     // Warm luminous bottom
+    ctx.fillStyle = eyeGrad;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. Lower Luminous Mint Reflection (Glass-drop "물광" glow)
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx * 0.95, ry * 0.95, 0, 0, Math.PI * 2);
+    ctx.clip();
+
+    const crescentGrad = ctx.createRadialGradient(cx, cy + ry * 0.55, 10, cx, cy + ry * 0.5, rx * 0.9);
+    crescentGrad.addColorStop(0, 'rgba(120, 255, 225, 0.58)');
+    crescentGrad.addColorStop(0.48, 'rgba(65, 215, 180, 0.32)');
+    crescentGrad.addColorStop(1, 'rgba(20, 70, 55, 0)');
+    ctx.fillStyle = crescentGrad;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + ry * 0.42, rx * 0.88, ry * 0.55, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 4. Primary Specular Highlight (Crisp, Tilted Glossy Oval at 10:30)
+    ctx.save();
+    const hlX = cx - 34;
+    const hlY = cy - 38;
+
+    // Soft outer bloom
+    const bloomGrad = ctx.createRadialGradient(hlX, hlY, 12, hlX, hlY, 54);
+    bloomGrad.addColorStop(0, 'rgba(255, 255, 255, 0.45)');
+    bloomGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = bloomGrad;
+    ctx.beginPath();
+    ctx.ellipse(hlX, hlY, 50, 58, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp Pure White Specular Oval
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(hlX, hlY, 38, 48, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 5. Secondary Specular Highlight (Bottom-right sparkling star drop)
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx + 36, cy + 42, 20, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 6. Tertiary Pinpoint Twinkle
+    ctx.beginPath();
+    ctx.arc(cx + 46, cy - 4, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 7. Smooth, Delicate Upper Eyelid Framing (Soft & Natural)
+    ctx.strokeStyle = '#081411';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, cy, rx * 1.01, Math.PI * 1.18, Math.PI * 1.82);
+    ctx.stroke();
+
+  } else if (state === 'happy') {
+    // Happy Laughing/Sleeping Eye (Sweet curved smile arc ^ ^)
+    ctx.strokeStyle = '#0c1613';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    ctx.arc(cx, cy + 32, rx * 0.84, Math.PI * 1.25, Math.PI * 1.75);
+    ctx.stroke();
+
+  } else if (state === 'grabbed') {
+    // Playful Squeezed Anime Eye (> <)
+    ctx.strokeStyle = '#0c1613';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 24;
+    const sign = side > 0 ? 1 : -1;
+    ctx.beginPath();
+    ctx.moveTo(cx - sign * 60, cy - 50);
+    ctx.lineTo(cx + sign * 60, cy);
+    ctx.lineTo(cx - sign * 60, cy + 50);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Soft Diffused Peach-Coral Blush (Seamless cloud-like mochi blush)
+function createBlushTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createRadialGradient(128, 128, 0, 128, 128, 115);
+  grad.addColorStop(0, 'rgba(255, 110, 150, 0.72)');
+  grad.addColorStop(0.45, 'rgba(255, 125, 165, 0.42)');
+  grad.addColorStop(0.82, 'rgba(255, 145, 180, 0.10)');
+  grad.addColorStop(1, 'rgba(255, 145, 180, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(128, 128, 115, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Sweet Rounded Open Smile Mouth
+function createMouthTexture(state = 'smile') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const cx = 128;
+  const cy = 114;
+
+  if (state === 'grabbed') {
+    // Playful small surprise 'o' mouth
+    ctx.fillStyle = '#221118';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 10, 20, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = '#ff5482';
+    ctx.beginPath();
+    ctx.arc(cx, cy + 24, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = '#0c1613';
+    ctx.lineWidth = 5.5;
+    ctx.stroke();
+  } else {
+    // Sweet, charming rounded open smile with soft pink tongue
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx - 38, cy - 6);
+    ctx.quadraticCurveTo(cx, cy + 44, cx + 38, cy - 6);
+    ctx.quadraticCurveTo(cx, cy + 2, cx - 38, cy - 6);
+    ctx.closePath();
+    ctx.fillStyle = '#1e1017';
+    ctx.fill();
+
+    // Sweet pink tongue
+    ctx.save();
+    ctx.clip();
+    ctx.beginPath();
+    ctx.arc(cx, cy + 30, 24, 0, Math.PI * 2);
+    ctx.fillStyle = '#ff527f';
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = '#0c1613';
+    ctx.lineWidth = 5.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Pre-create textures
+const eyeTexL_normal = createChiikawaEyeTexture(-1, 'normal');
+const eyeTexR_normal = createChiikawaEyeTexture(1, 'normal');
+const eyeTexL_happy = createChiikawaEyeTexture(-1, 'happy');
+const eyeTexR_happy = createChiikawaEyeTexture(1, 'happy');
+const eyeTexL_grabbed = createChiikawaEyeTexture(-1, 'grabbed');
+const eyeTexR_grabbed = createChiikawaEyeTexture(1, 'grabbed');
+
+const blushTex = createBlushTexture();
+const mouthTex_smile = createMouthTexture('smile');
+const mouthTex_grabbed = createMouthTexture('grabbed');
+
+// Face Group Assembly - Perfectly Proportioned Golden Ratio Chibi Face!
+const faceGroup = new THREE.Group();
+faceGroup.position.set(0, 0.05, 1.05);
+slimeGroup.add(faceGroup);
+
+// Eye Meshes (Sweet, Natural Scale & Focused Loving Gaze!)
+const eyeGeo = new THREE.PlaneGeometry(0.44, 0.48);
+const eyeMatL = new THREE.MeshBasicMaterial({
+  map: eyeTexL_normal,
+  transparent: true,
+  depthTest: false,
+  depthWrite: false
+});
+const eyeMatR = new THREE.MeshBasicMaterial({
+  map: eyeTexR_normal,
+  transparent: true,
+  depthTest: false,
+  depthWrite: false
+});
+
+const eyeMeshL = new THREE.Mesh(eyeGeo, eyeMatL);
+eyeMeshL.position.set(-0.30, 0.07, 0.02);
+eyeMeshL.rotation.y = -0.15;
+eyeMeshL.rotation.z = -0.03;
+eyeMeshL.renderOrder = 99;
+
+const eyeMeshR = new THREE.Mesh(eyeGeo, eyeMatR);
+eyeMeshR.position.set(0.30, 0.07, 0.02);
+eyeMeshR.rotation.y = 0.15;
+eyeMeshR.rotation.z = 0.03;
+eyeMeshR.renderOrder = 99;
+
+faceGroup.add(eyeMeshL, eyeMeshR);
+
+// Soft Peach Blush Meshes
+const blushGeo = new THREE.PlaneGeometry(0.34, 0.34);
+const blushMat = new THREE.MeshBasicMaterial({
+  map: blushTex,
+  transparent: true,
+  depthTest: false,
+  depthWrite: false,
+  opacity: 0.88
+});
+
+const blushMeshL = new THREE.Mesh(blushGeo, blushMat);
+blushMeshL.position.set(-0.42, -0.07, 0.015);
+blushMeshL.rotation.y = -0.20;
+blushMeshL.renderOrder = 98;
+
+const blushMeshR = new THREE.Mesh(blushGeo, blushMat);
+blushMeshR.position.set(0.42, -0.07, 0.015);
+blushMeshR.rotation.y = 0.20;
+blushMeshR.renderOrder = 98;
+
+faceGroup.add(blushMeshL, blushMeshR);
+
+// Sweet Chibi Open Smile Mouth Mesh
+const mouthGeo = new THREE.PlaneGeometry(0.28, 0.28);
+const mouthMat = new THREE.MeshBasicMaterial({
+  map: mouthTex_smile,
+  transparent: true,
+  depthTest: false,
+  depthWrite: false
+});
+const mouthMesh = new THREE.Mesh(mouthGeo, mouthMat);
+mouthMesh.position.set(0, -0.055, 0.025);
+mouthMesh.renderOrder = 99;
+faceGroup.add(mouthMesh);
+
+// Ground Shadow (scales with height)
+const shadowMesh = new THREE.Mesh(
+  new THREE.CircleGeometry(0.72, 32),
+  new THREE.MeshBasicMaterial({ color: 0x24302d, transparent: true, opacity: 0.12 })
+);
+shadowMesh.rotation.x = -Math.PI / 2;
+scene.add(shadowMesh);
+
+// ==========================================
+// 4. Shimeji Physics & 5+1 Behaviors
+// ==========================================
+let bounds = { halfW: 2.6, floorY: -1.15, ceilY: 1.5 };
+
+function handleResize() {
+  const w = stageCard.clientWidth;
+  const h = stageCard.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+
+  const vFov = THREE.MathUtils.degToRad(camera.fov);
+  const visibleH = 2 * Math.tan(vFov / 2) * camera.position.z;
+  const visibleW = visibleH * camera.aspect;
+
+  bounds.halfW = visibleW / 2 - 1.15;
+  bounds.floorY = -visibleH / 2 + 1.95;
+  bounds.ceilY = visibleH / 2 - 0.95;
+}
+
+handleResize();
+window.addEventListener('resize', handleResize);
+
+const state = {
+  mode: 'auto',     // 'auto' | 'walk' | 'climb' | 'sleep'
+  action: 'idle',   // 'idle' | 'walk' | 'climb' | 'fall' | 'grabbed' | 'sleep'
+  x: 0,
+  y: bounds.floorY,
+  vx: 0,
+  vy: 0,
+  rotY: 0,
+  targetRotY: 0,
+  rotZ: 0,
+  sx: 1,
+  sy: 1,
+  sz: 1,
+  vsx: 0,
+  vsy: 0,
+  climbSide: 1,
+  actionTimer: 2.0,
+  blinkTimer: 2.5,
+  isBlinking: false,
+  zzzCooldown: 0
+};
+
+function setSpeech(text) {
+  if (elSpeechText) elSpeechText.textContent = text;
+}
+
+function pick(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function spawnParticle(type = 'bubble', isZzz = false) {
+  if (!particlesBox) return;
+  const span = document.createElement('span');
+
+  if (isZzz || type === 'zzz' || type === 'Zzz') {
+    span.className = 'particle zzz';
+    span.textContent = 'Zzz';
+  } else if (type === 'heart' || type === '💖') {
+    span.className = 'particle pastel-heart';
+    span.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+  } else if (type === 'star' || type === '✨') {
+    span.className = 'particle pastel-star';
+    span.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" width="19" height="19"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>`;
+  } else {
+    // Soft pastel jelly shimmer bubble
+    span.className = 'particle pastel-bubble';
+  }
+
+  const xPct = 50 + (state.x / Math.max(1, bounds.halfW)) * 32;
+  const yPct = 55 - ((state.y - bounds.floorY) / 3) * 30;
+  span.style.left = `${Math.max(12, Math.min(88, xPct + (Math.random() * 16 - 8)))}%`;
+  span.style.top = `${Math.max(15, Math.min(75, yPct))}%`;
+  particlesBox.appendChild(span);
+  setTimeout(() => span.remove(), 1500);
+}
+
+function setFace(modeName) {
+  if (modeName === 'closed') {
+    eyeMeshL.material.map = eyeTexL_happy;
+    eyeMeshR.material.map = eyeTexR_happy;
+    mouthMesh.material.map = mouthTex_smile;
+  } else if (modeName === 'grabbed') {
+    eyeMeshL.material.map = eyeTexL_grabbed;
+    eyeMeshR.material.map = eyeTexR_grabbed;
+    mouthMesh.material.map = mouthTex_grabbed;
+  } else {
+    eyeMeshL.material.map = eyeTexL_normal;
+    eyeMeshR.material.map = eyeTexR_normal;
+    mouthMesh.material.map = mouthTex_smile;
+  }
+}
+
+function applySquash(syTarget) {
+  const inv = 1 / Math.sqrt(Math.max(0.4, syTarget));
+  state.sy = syTarget;
+  state.sx = inv;
+  state.sz = inv;
+}
+
+function startWalk() {
+  state.action = 'walk';
+  state.actionTimer = 2.5 + Math.random() * 2.5;
+  const dir = state.x > bounds.halfW * 0.5 ? -1 : state.x < -bounds.halfW * 0.5 ? 1 : Math.random() < 0.5 ? -1 : 1;
+  state.vx = dir * (1.35 + Math.random() * 0.6);
+  state.targetRotY = dir > 0 ? 0.32 : -0.32;
+  if (moodStatus) moodStatus.textContent = '통통 산책 중';
+  if (Math.random() < 0.55) setSpeech(pick(LINES.walk));
+}
+
+function startClimb() {
+  state.action = 'climb';
+  state.climbSide = state.x >= 0 ? 1 : -1;
+  state.actionTimer = 5.0;
+  if (moodStatus) moodStatus.textContent = '벽 기어오르는 중';
+  setSpeech(pick(LINES.climb));
+}
+
+function startSleep() {
+  state.action = 'sleep';
+  state.vx = 0;
+  state.vy = 0;
+  state.targetRotY = 0;
+  if (stageCard) stageCard.classList.add('is-sleeping');
+  if (moodStatus) moodStatus.textContent = '조용히 낮잠 중';
+  setSpeech(pick(LINES.sleep));
+}
+
+function wakeFromSleep() {
+  if (stageCard) stageCard.classList.remove('is-sleeping');
+}
+
+function updateButtons() {
+  if (btnWalk) btnWalk.classList.toggle('active', state.mode === 'walk');
+  if (btnClimb) btnClimb.classList.toggle('active', state.mode === 'climb');
+  if (btnSleep) btnSleep.classList.toggle('active', state.mode === 'sleep');
+  if (btnAuto) btnAuto.classList.toggle('active', state.mode === 'auto');
+}
+
+if (btnWalk) {
+  btnWalk.addEventListener('click', () => {
+    state.mode = 'walk';
+    wakeFromSleep();
+    updateButtons();
+    startWalk();
+  });
+}
+
+if (btnClimb) {
+  btnClimb.addEventListener('click', () => {
+    state.mode = 'climb';
+    wakeFromSleep();
+    updateButtons();
+    startClimb();
+  });
+}
+
+if (btnSleep) {
+  btnSleep.addEventListener('click', () => {
+    state.mode = 'sleep';
+    updateButtons();
+    startSleep();
+  });
+}
+
+if (btnAuto) {
+  btnAuto.addEventListener('click', () => {
+    state.mode = 'auto';
+    wakeFromSleep();
+    updateButtons();
+    state.action = 'idle';
+    state.actionTimer = 1.2;
+    if (moodStatus) moodStatus.textContent = '말랑하게 대기 중';
+  });
+}
+
+// ==========================================
+// 5. Pointer Grab & Throw Interaction (Fidget Toy)
+// ==========================================
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
+let isDragging = false;
+let dragOffset = new THREE.Vector2();
+let prevPointerWorld = new THREE.Vector2();
+let pointerVel = new THREE.Vector2();
+
+function clientToWorld(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  const vec = new THREE.Vector3(pointerNDC.x, pointerNDC.y, 0.5).unproject(camera);
+  const dir = vec.sub(camera.position).normalize();
+  const dist = -camera.position.z / dir.z;
+  return camera.position.clone().add(dir.multiplyScalar(dist));
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointerNDC, camera);
+
+  const hits = raycaster.intersectObject(slimeBody, false);
+  const worldPt = clientToWorld(e.clientX, e.clientY);
+  const nearSlime = Math.hypot(worldPt.x - state.x, worldPt.y - state.y) < 1.15;
+
+  if (hits.length > 0 || nearSlime) {
+    isDragging = true;
+    canvas.setPointerCapture(e.pointerId);
+    canvas.classList.add('grabbing');
+    wakeFromSleep();
+    state.action = 'grabbed';
+    state.vx = 0;
+    state.vy = 0;
+    dragOffset.set(state.x - worldPt.x, state.y - worldPt.y);
+    prevPointerWorld.set(worldPt.x, worldPt.y);
+    pointerVel.set(0, 0);
+    applySquash(1.28);
+    if (moodStatus) moodStatus.textContent = '잡혀서 버둥거리는 중';
+    setSpeech(pick(LINES.grab));
+    spawnParticle('bubble');
+
+    // Tactile Vibration on Mobile
+    if (navigator.vibrate) navigator.vibrate(25);
+  }
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!isDragging) return;
+  const worldPt = clientToWorld(e.clientX, e.clientY);
+  const nx = THREE.MathUtils.clamp(worldPt.x + dragOffset.x, -bounds.halfW, bounds.halfW);
+  const ny = THREE.MathUtils.clamp(worldPt.y + dragOffset.y, bounds.floorY, bounds.ceilY);
+
+  const speedX = (worldPt.x - prevPointerWorld.x) * 35;
+  const speedY = (worldPt.y - prevPointerWorld.y) * 35;
+  pointerVel.set(speedX, speedY);
+  prevPointerWorld.set(worldPt.x, worldPt.y);
+
+  state.x = nx;
+  state.y = ny;
+  state.rotZ = THREE.MathUtils.clamp(-pointerVel.x * 0.04, -0.45, 0.45);
+
+  // Dynamic Fidget Stretch based on speed!
+  const speed = pointerVel.length();
+  if (speed > 8) {
+    state.sy = THREE.MathUtils.clamp(1.15 + speed * 0.025, 0.8, 1.48);
+    state.sx = 1 / Math.sqrt(state.sy);
+    if (Math.random() < 0.15) spawnParticle('bubble');
+  }
+});
+
+function releaseSlime(e) {
+  if (!isDragging) return;
+  isDragging = false;
+  canvas.classList.remove('grabbing');
+  if (e && canvas.hasPointerCapture(e.pointerId)) {
+    canvas.releasePointerCapture(e.pointerId);
+  }
+
+  const speed = pointerVel.length();
+  if (speed < 1.5) {
+    // Gentle tap / poke interaction: dreamy 3-burst of pastel bubble, star, heart!
+    state.action = 'idle';
+    applySquash(0.68);
+    spawnParticle('heart');
+    setTimeout(() => spawnParticle('star'), 80);
+    setTimeout(() => spawnParticle('bubble'), 160);
+    setSpeech(pick(['간지러워~ 탱글!', '헤헤 기분 좋다!', '말랑말랑하지?']));
+    if (navigator.vibrate) navigator.vibrate([15, 10, 20]);
+  } else {
+    // Powerful Toss & Splat!
+    state.action = 'fall';
+    state.vx = THREE.MathUtils.clamp(pointerVel.x, -7.5, 7.5);
+    state.vy = THREE.MathUtils.clamp(pointerVel.y, -5, 8.5);
+    if (moodStatus) moodStatus.textContent = '시원하게 날아가는 중!';
+    if (navigator.vibrate) navigator.vibrate(30);
+  }
+}
+
+canvas.addEventListener('pointerup', releaseSlime);
+canvas.addEventListener('pointercancel', releaseSlime);
+
+// ==========================================
+// 6. Main Animation Loop
+// ==========================================
+let lastTime = performance.now();
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  const t = now * 0.001;
+
+  // Blinking logic
+  state.blinkTimer -= dt;
+  if (state.blinkTimer <= 0) {
+    if (!state.isBlinking) {
+      state.isBlinking = true;
+      state.blinkTimer = 0.14;
+    } else {
+      state.isBlinking = false;
+      state.blinkTimer = 2.4 + Math.random() * 2.5;
+    }
+  }
+
+  // Behavior State Machine
+  if (state.action === 'grabbed') {
+    setFace('grabbed');
+    armL.rotation.z = 0.7 + Math.sin(t * 22) * 0.45;
+    armR.rotation.z = -0.7 - Math.sin(t * 22) * 0.45;
+  } else if (state.action === 'sleep') {
+    setFace('closed');
+    state.y = THREE.MathUtils.lerp(state.y, bounds.floorY + 0.05, dt * 6);
+    state.rotZ = THREE.MathUtils.lerp(state.rotZ, 0, dt * 8);
+    
+    const breath = Math.sin(t * 2.2) * 0.03;
+    state.sx = THREE.MathUtils.lerp(state.sx, 1.25 + breath, dt * 5);
+    state.sy = THREE.MathUtils.lerp(state.sy, 0.8 - breath * 0.4, dt * 5);
+    state.sz = THREE.MathUtils.lerp(state.sz, 1.2 + breath, dt * 5);
+    armL.rotation.z = 0.4;
+    armR.rotation.z = -0.4;
+
+    state.zzzCooldown -= dt;
+    if (state.zzzCooldown <= 0) {
+      spawnParticle('Zzz', true);
+      state.zzzCooldown = 1.6;
+    }
+    if (state.mode === 'auto') {
+      state.actionTimer -= dt;
+      if (state.actionTimer <= 0) {
+        wakeFromSleep();
+        state.action = 'idle';
+        state.actionTimer = 2.0;
+        if (moodStatus) moodStatus.textContent = '일어났다! 탱글!';
+      }
+    }
+  } else if (state.action === 'climb') {
+    setFace('normal');
+    const wallBaseX = state.climbSide > 0 ? (bounds.halfW + 0.12) : (-bounds.halfW - 0.12);
+    
+    // 1. Dash to the wall first
+    if (Math.abs(state.x - wallBaseX) > 0.15) {
+      state.x = THREE.MathUtils.lerp(state.x, wallBaseX, dt * 7);
+      state.rotZ = THREE.MathUtils.lerp(state.rotZ, 0, dt * 6);
+    } else {
+      // 2. 90-degree Wall Stick! Flat bottom suctioned to vertical wall
+      const targetRotZ = state.climbSide > 0 ? (Math.PI / 2) : (-Math.PI / 2);
+      state.rotZ = THREE.MathUtils.lerp(state.rotZ, targetRotZ, dt * 10);
+      state.targetRotY = state.climbSide > 0 ? 0.22 : (Math.PI - 0.22);
+
+      // Hop/Crawl cycle along the vertical wall
+      const wallHop = Math.abs(Math.sin(t * 7.5));
+      state.y += (0.85 + wallHop * 0.4) * dt;
+
+      if (state.climbSide > 0) {
+        state.x = wallBaseX - wallHop * 0.1;
+      } else {
+        state.x = wallBaseX + wallHop * 0.1;
+      }
+
+      state.sy = 1 + wallHop * 0.22;
+      state.sx = 1 / Math.sqrt(state.sy);
+      state.sz = state.sx;
+
+      armL.rotation.z = 0.65 + Math.sin(t * 12) * 0.35;
+      armR.rotation.z = -0.65 - Math.sin(t * 12) * 0.35;
+
+      // Ceiling reached -> peel off with a bounce!
+      if (state.y >= bounds.ceilY - 0.1) {
+        state.action = 'fall';
+        state.vx = -state.climbSide * 2.2;
+        state.vy = 0.8;
+        state.rotZ = 0;
+        state.targetRotY = 0;
+        applySquash(0.85);
+        if (moodStatus) moodStatus.textContent = '벽에서 폴짝!';
+        spawnParticle('star');
+      }
+    }
+
+    state.actionTimer -= dt;
+    if (state.actionTimer <= 0 && state.mode === 'auto') {
+      state.action = 'fall';
+      state.vx = -state.climbSide * 1.8;
+      state.vy = 0.5;
+      state.rotZ = 0;
+      state.targetRotY = 0;
+    }
+  } else if (state.action === 'fall') {
+    setFace('grabbed');
+    state.vy -= 14.5 * dt; // Gravity
+    state.x += state.vx * dt;
+    state.y += state.vy * dt;
+    state.rotZ = THREE.MathUtils.lerp(state.rotZ, 0, dt * 8);
+
+    // Wall bounce
+    if (state.x > bounds.halfW) {
+      state.x = bounds.halfW;
+      state.vx = -Math.abs(state.vx) * 0.6;
+      applySquash(1.18);
+    } else if (state.x < -bounds.halfW) {
+      state.x = -bounds.halfW;
+      state.vx = Math.abs(state.vx) * 0.6;
+      applySquash(1.18);
+    }
+
+    // Ceiling bounce
+    if (state.y > bounds.ceilY) {
+      state.y = bounds.ceilY;
+      state.vy = -Math.abs(state.vy) * 0.5;
+    }
+
+    // Floor landing splat!
+    if (state.y <= bounds.floorY) {
+      state.y = bounds.floorY;
+      if (Math.abs(state.vy) > 3.2) {
+        state.vy = -state.vy * 0.32;
+        state.vx *= 0.6;
+        applySquash(0.64);
+        if (Math.random() < 0.5) setSpeech(pick(LINES.land));
+      } else {
+        state.vy = 0;
+        state.vx = 0;
+        applySquash(0.72);
+        state.action = state.mode === 'walk' ? 'walk' : state.mode === 'climb' ? 'climb' : 'idle';
+        state.actionTimer = 2.0 + Math.random() * 2.0;
+        if (moodStatus) moodStatus.textContent = '말랑하게 대기 중';
+        if (state.action === 'walk') startWalk();
+        if (state.action === 'climb') startClimb();
+      }
+    }
+  } else if (state.action === 'walk') {
+    setFace(state.isBlinking ? 'closed' : 'normal');
+    state.x += state.vx * dt;
+    state.rotZ = THREE.MathUtils.lerp(state.rotZ, -state.vx * 0.08, dt * 8);
+
+    const hop = Math.abs(Math.sin(t * 7.5));
+    state.y = bounds.floorY + hop * 0.24;
+    armL.rotation.z = 0.65 + Math.sin(t * 10) * 0.25;
+    armR.rotation.z = -0.65 - Math.sin(t * 10) * 0.25;
+
+    if (state.x >= bounds.halfW) {
+      state.x = bounds.halfW;
+      state.vx = -Math.abs(state.vx);
+      state.targetRotY = -0.32;
+    } else if (state.x <= -bounds.halfW) {
+      state.x = -bounds.halfW;
+      state.vx = Math.abs(state.vx);
+      state.targetRotY = 0.32;
+    }
+
+    state.actionTimer -= dt;
+    if (state.actionTimer <= 0 && state.mode === 'auto') {
+      state.action = 'idle';
+      state.vx = 0;
+      state.actionTimer = 2.2 + Math.random() * 2.0;
+      if (moodStatus) moodStatus.textContent = '말랑하게 대기 중';
+    }
+  } else {
+    // Idle breathing
+    setFace(state.isBlinking ? 'closed' : 'normal');
+    state.y = THREE.MathUtils.lerp(state.y, bounds.floorY, dt * 8);
+    state.rotZ = THREE.MathUtils.lerp(state.rotZ, 0, dt * 8);
+    state.targetRotY = Math.sin(t * 0.9) * 0.12;
+    armL.rotation.z = 0.65 + Math.sin(t * 2.5) * 0.08;
+    armR.rotation.z = -0.65 - Math.sin(t * 2.5) * 0.08;
+
+    state.actionTimer -= dt;
+    if (state.actionTimer <= 0 && state.mode === 'auto') {
+      const r = Math.random();
+      if (r < 0.5) {
+        startWalk();
+      } else if (r < 0.78) {
+        startClimb();
+      } else {
+        state.actionTimer = 6.5;
+        startSleep();
+      }
+    }
+  }
+
+  // Elastic Jelly Spring for Scale (unless sleeping)
+  if (state.action !== 'sleep') {
+    const breathTarget = state.action === 'idle' ? 1 + Math.sin(t * 3.2) * 0.04 : 1;
+    const targetSy = state.action === 'fall' ? 1.12 : breathTarget;
+    const targetSx = 1 / Math.sqrt(targetSy);
+
+    const k = 120;
+    const damp = 10;
+    state.vsy += ((targetSy - state.sy) * k - state.vsy * damp) * dt;
+    state.vsx += ((targetSx - state.sx) * k - state.vsx * damp) * dt;
+    state.sy = THREE.MathUtils.clamp(state.sy + state.vsy * dt, 0.55, 1.45);
+    state.sx = THREE.MathUtils.clamp(state.sx + state.vsx * dt, 0.65, 1.45);
+    state.sz = state.sx;
+  }
+
+  // Apply transforms (Scaled to cute, nimble companion size)
+  const COMPACT_SCALE = 0.70;
+  state.rotY = THREE.MathUtils.lerp(state.rotY, state.targetRotY, dt * 6);
+  slimeGroup.position.set(state.x, state.y, 0);
+  slimeGroup.rotation.set(0, state.rotY, state.rotZ);
+  slimeGroup.scale.set(state.sx * COMPACT_SCALE, state.sy * COMPACT_SCALE, state.sz * COMPACT_SCALE);
+
+  // Update shadow
+  const heightAboveFloor = Math.max(0, state.y - bounds.floorY);
+  const shadowScale = Math.max(0.20, 0.52 - heightAboveFloor * 0.18) * state.sx;
+  shadowMesh.position.set(state.x, bounds.floorY - 0.42, -0.1);
+  shadowMesh.scale.set(shadowScale, shadowScale * 0.3, 1);
+  shadowMesh.material.opacity = Math.max(0.02, 0.12 - heightAboveFloor * 0.04);
+
+  renderer.render(scene, camera);
+}
+
+requestAnimationFrame(animate);
+
+// Register Service Worker for PWA (with cache buster)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js?v=11').catch(() => {});
+  });
+}
