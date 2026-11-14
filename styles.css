@@ -93,6 +93,49 @@ body {
   letter-spacing: -0.01em;
 }
 
+.dday-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--card-subtle);
+  border: 1px solid var(--border-light);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.btn-lang-toggle:hover {
+  background: var(--jelly-mint-light);
+  color: var(--jelly-mint);
+  border-color: var(--jelly-mint);
+}
+
+.btn-lang-toggle:active {
+  transform: scale(0.96);
+}
+
+.lang-globe {
+  font-size: 0.78rem;
+  line-height: 1;
+}
+
+.lang-text {
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
 .btn-dday-edit {
   display: inline-flex;
   align-items: center;
