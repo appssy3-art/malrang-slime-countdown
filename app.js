@@ -898,6 +898,12 @@ function handleResize() {
   bounds.halfW = visibleW / 2 - 1.15;
   bounds.floorY = -visibleH / 2 + 1.95;
   bounds.ceilY = visibleH / 2 - 0.95;
+
+  const studioPedestal = document.querySelector('.studio-pedestal');
+  if (studioPedestal) {
+    const shadowPx = (1.53 / visibleH) * h;
+    studioPedestal.style.bottom = `${Math.round(shadowPx)}px`;
+  }
 }
 
 handleResize();

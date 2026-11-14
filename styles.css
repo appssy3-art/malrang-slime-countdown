@@ -41,10 +41,11 @@ html, body {
 }
 
 body {
+  min-height: 100dvh;
   display: flex;
   justify-content: center;
-  align-items: flex-start;
-  padding: max(8px, env(safe-area-inset-top)) 10px max(14px, env(safe-area-inset-bottom));
+  align-items: center;
+  padding: max(8px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom));
   background-image: 
     radial-gradient(circle at 50% 0%, rgba(37, 211, 166, 0.08) 0%, transparent 60%),
     radial-gradient(circle at 100% 100%, rgba(255, 101, 132, 0.05) 0%, transparent 40%);
@@ -53,10 +54,12 @@ body {
 .app-layout {
   width: 100%;
   max-width: 420px;
+  min-height: calc(100dvh - 20px);
   display: flex;
   flex-direction: column;
-  gap: 8px; /* Compact mobile gap so everything fits without scrolling */
-  padding-bottom: 12px;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 2px;
   transition: max-width 0.25s ease;
 }
 
@@ -64,12 +67,16 @@ body {
 @media (min-width: 680px) {
   body {
     padding: 20px 16px;
+    align-items: center;
   }
   .app-layout {
     max-width: 640px;
+    min-height: auto;
+    justify-content: flex-start;
     gap: 14px;
   }
   .stage-panel {
+    flex: initial !important;
     height: 420px !important;
   }
   .dday-hero-card {
@@ -253,7 +260,9 @@ body {
 
 /* 2. Interactive 3D Mascot Stage (Compact Mobile Stage) */
 .stage-panel {
-  height: 260px;
+  flex: 1;
+  min-height: 290px;
+  max-height: 380px;
   background: radial-gradient(circle at 50% 25%, #E6FAF4 0%, #F5FBF9 65%, #FAF7F2 100%);
   box-shadow: var(--shadow-stage);
   border-color: #E2ECE8;
