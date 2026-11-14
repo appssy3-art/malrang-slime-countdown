@@ -176,7 +176,7 @@ let currentDiffDays = 0;
 
 function updateClockAndDday() {
   const now = new Date();
-  
+
   if (elTargetLabel) {
     elTargetLabel.textContent = customTitle;
   }
@@ -278,7 +278,7 @@ if (btnShareDday) {
   btnShareDday.addEventListener('click', async () => {
     const newTitle = inputDdayTitle.value.trim() || customTitle;
     const newDateStr = inputDdayDate.value || customDateStr;
-    
+
     const shareUrl = new URL(window.location.origin + window.location.pathname);
     shareUrl.searchParams.set('title', newTitle);
     shareUrl.searchParams.set('date', newDateStr);
@@ -373,7 +373,7 @@ function applyLanguage(lang) {
   currentLang = lang;
   localStorage.setItem('app_lang', lang);
   document.documentElement.lang = lang;
-  
+
   const dict = I18N[lang];
   const otherLang = lang === 'ko' ? 'en' : 'ko';
   const otherDict = I18N[otherLang];
@@ -1202,7 +1202,7 @@ function animate(now) {
     setFace('closed');
     state.y = THREE.MathUtils.lerp(state.y, bounds.floorY + 0.05, dt * 6);
     state.rotZ = THREE.MathUtils.lerp(state.rotZ, 0, dt * 8);
-    
+
     const breath = Math.sin(t * 2.2) * 0.03;
     state.sx = THREE.MathUtils.lerp(state.sx, 1.25 + breath, dt * 5);
     state.sy = THREE.MathUtils.lerp(state.sy, 0.8 - breath * 0.4, dt * 5);
@@ -1227,7 +1227,7 @@ function animate(now) {
   } else if (state.action === 'climb') {
     setFace('normal');
     const wallBaseX = state.climbSide > 0 ? (bounds.halfW + 0.12) : (-bounds.halfW - 0.12);
-    
+
     // 1. Dash to the wall first
     if (Math.abs(state.x - wallBaseX) > 0.15) {
       state.x = THREE.MathUtils.lerp(state.x, wallBaseX, dt * 7);
@@ -1405,10 +1405,10 @@ requestAnimationFrame(animate);
 
 // Automatically Remove Netlify Floating Badge
 const removeNetlifyBadge = () => {
-  const badge = document.getElementById('nl-badge-frame') || 
-                document.getElementById('nl-hud-frame') || 
-                document.querySelector('iframe[title*="Netlify"]') ||
-                document.querySelector('iframe[title*="Powered by"]');
+  const badge = document.getElementById('nl-badge-frame') ||
+    document.getElementById('nl-hud-frame') ||
+    document.querySelector('iframe[title*="Netlify"]') ||
+    document.querySelector('iframe[title*="Powered by"]');
   if (badge) badge.remove();
 };
 removeNetlifyBadge();
@@ -1418,6 +1418,6 @@ badgeObserver.observe(document.documentElement, { childList: true, subtree: true
 // Register Service Worker for PWA (with cache buster)
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=26').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=26').catch(() => { });
   });
 }

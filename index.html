@@ -33,6 +33,10 @@
       <div class="dday-header-top">
         <span class="dday-sub-label" id="target-label">2026 연말까지</span>
         <div class="dday-header-actions">
+          <button type="button" class="btn-install-app" id="btn-install-app" aria-label="앱 다운로드 / Install App" title="폰에 앱 설치 / 다운로드">
+            <span class="install-icon">📲</span>
+            <span id="text-install-app">앱 설치</span>
+          </button>
           <button type="button" class="btn-lang-toggle" id="btn-lang-toggle" aria-label="언어 변경 / Switch Language" title="한국어 / English">
             <span class="lang-globe">🌐</span>
             <span class="lang-text" id="lang-indicator">EN</span>
@@ -202,6 +206,42 @@
         </button>
         <button type="button" class="btn btn-solid" id="btn-save-dday">
           <span id="text-save-dday">적용하기</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Install Guide Modal -->
+  <div class="modal-backdrop" id="install-modal" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 class="modal-title" id="text-install-modal-title">📲 스마트폰 앱 다운로드</h2>
+        <button type="button" class="btn-close" id="btn-close-install-modal" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="modal-body install-guide-body">
+        <div class="install-guide-step">
+          <div class="step-num">1</div>
+          <div class="step-desc">
+            <strong>카카오톡에서 보고 계신가요?</strong><br />
+            아래 <strong>[크롬/인터넷으로 열기]</strong>를 누르면 기본 인터넷 브라우저로 바로 이동합니다.
+          </div>
+        </div>
+
+        <div class="install-guide-step">
+          <div class="step-num">2</div>
+          <div class="step-desc">
+            <strong>홈 화면에 진짜 앱으로 추가하기</strong><br />
+            • <strong>갤럭시(삼성인터넷):</strong> 우측 하단 메뉴(≡) ➔ <strong>[현재 페이지 추가]</strong> ➔ <strong>[홈 화면]</strong><br />
+            • <strong>크롬(Chrome):</strong> 우측 상단 점 3개(⋮) ➔ <strong>[홈 화면에 추가]</strong> 또는 <strong>[앱 설치]</strong><br />
+            • <strong>아이폰(Safari):</strong> 하단 공유(↑) ➔ <strong>[홈 화면에 추가]</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-solid" id="btn-open-external-browser" style="width: 100%;">
+          🌐 크롬 / 기본 브라우저로 바로 열기
         </button>
       </div>
     </div>
