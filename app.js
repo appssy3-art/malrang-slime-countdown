@@ -1162,9 +1162,21 @@ function animate(now) {
 
 requestAnimationFrame(animate);
 
+// Automatically Remove Netlify Floating Badge
+const removeNetlifyBadge = () => {
+  const badge = document.getElementById('nl-badge-frame') || 
+                document.getElementById('nl-hud-frame') || 
+                document.querySelector('iframe[title*="Netlify"]') ||
+                document.querySelector('iframe[title*="Powered by"]');
+  if (badge) badge.remove();
+};
+removeNetlifyBadge();
+const badgeObserver = new MutationObserver(removeNetlifyBadge);
+badgeObserver.observe(document.documentElement, { childList: true, subtree: true });
+
 // Register Service Worker for PWA (with cache buster)
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=11').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=26').catch(() => {});
   });
 }
