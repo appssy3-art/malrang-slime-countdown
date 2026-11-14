@@ -150,3 +150,4 @@ img.alpha_composite(decor)
 final_img = img.convert('RGB')
 final_img.save('e:/ai랩/카운터다운(이모티콘)/og-image.png', 'PNG', quality=95)
 print("Saved og-image.png successfully!")
+
