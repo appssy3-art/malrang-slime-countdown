@@ -1236,7 +1236,7 @@ function animate(now) {
       // 2. 90-degree Wall Stick! Flat bottom suctioned to vertical wall
       const targetRotZ = state.climbSide > 0 ? (Math.PI / 2) : (-Math.PI / 2);
       state.rotZ = THREE.MathUtils.lerp(state.rotZ, targetRotZ, dt * 10);
-      state.targetRotY = state.climbSide > 0 ? 0.22 : (Math.PI - 0.22);
+      state.targetRotY = state.climbSide > 0 ? 0.22 : -0.22;
 
       // Hop/Crawl cycle along the vertical wall
       const wallHop = Math.abs(Math.sin(t * 7.5));
