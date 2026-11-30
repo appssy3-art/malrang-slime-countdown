@@ -10,6 +10,8 @@ import {
   SLIME_BASES,
   SLIME_COLORS,
   DETOX_REACTIONS,
+  TAROT_DECK,
+  hashDateString,
   pickFortunePrescription
 } from './data.js';
 
@@ -1742,6 +1744,117 @@ if (btnCloseCustomize) {
 }
 
 // ==========================================
+// 8. Daily Tarot / One-Line Fortune Modal
+// ==========================================
+const tarotModal = document.getElementById('tarot-modal');
+const btnOpenTarot = document.getElementById('btn-open-tarot');
+const btnCloseTarot = document.getElementById('btn-close-tarot');
+const tarotPickView = document.getElementById('tarot-pick-view');
+const tarotResultView = document.getElementById('tarot-result-view');
+const tarotRevealNumeral = document.getElementById('tarot-reveal-numeral');
+const tarotRevealKeyword = document.getElementById('tarot-reveal-keyword');
+const tarotRevealIcon = document.getElementById('tarot-reveal-icon');
+const tarotRevealTitle = document.getElementById('tarot-reveal-title');
+const tarotRevealText = document.getElementById('tarot-reveal-text');
+const tarotRevealAdvice = document.getElementById('tarot-reveal-advice');
+const btnApplyLuckyColor = document.getElementById('btn-apply-lucky-color');
+const tarotLuckyDot = document.getElementById('tarot-lucky-dot');
+const tarotLuckyLabel = document.getElementById('tarot-lucky-label');
+const tarotCoupangBox = document.getElementById('tarot-coupang-box');
+const tarotCoupangBadge = document.getElementById('tarot-coupang-badge');
+const tarotCoupangMsg = document.getElementById('tarot-coupang-msg');
+const tarotCoupangCta = document.getElementById('tarot-coupang-cta');
+
+let activeTarotCard = null;
+
+function showTarotResult(card, triggerCoupangCheck = true) {
+  activeTarotCard = card;
+  if (tarotPickView) tarotPickView.classList.add('hidden');
+  if (tarotResultView) tarotResultView.classList.remove('hidden');
+
+  if (tarotRevealNumeral) tarotRevealNumeral.textContent = card.numeral;
+  if (tarotRevealKeyword) tarotRevealKeyword.textContent = card.keyword;
+  if (tarotRevealIcon) tarotRevealIcon.textContent = card.icon;
+  if (tarotRevealTitle) tarotRevealTitle.textContent = card.title;
+  if (tarotRevealText) tarotRevealText.textContent = card.text;
+  if (tarotRevealAdvice) tarotRevealAdvice.textContent = `💡 ${card.advice}`;
+  if (tarotLuckyDot) tarotLuckyDot.style.backgroundColor = card.luckyColor;
+  if (tarotLuckyLabel) tarotLuckyLabel.textContent = `행운 컬러 [${card.luckyColorName}] 말랑이로 바꾸기`;
+
+  if (tarotCoupangBox) {
+    if (triggerCoupangCheck && checkAndConsumeDailyFortune(true)) {
+      const fortune = pickFortunePrescription('', getTodayStr());
+      if (tarotCoupangBadge) tarotCoupangBadge.textContent = `${fortune.badge} (오늘의 1회 처방)`;
+      if (tarotCoupangMsg) tarotCoupangMsg.textContent = fortune.message;
+      if (tarotCoupangCta) {
+        tarotCoupangCta.textContent = fortune.ctaText;
+        tarotCoupangCta.href = fortune.url;
+      }
+      tarotCoupangBox.classList.remove('hidden');
+    } else {
+      tarotCoupangBox.classList.add('hidden');
+    }
+  }
+}
+
+if (btnOpenTarot) {
+  btnOpenTarot.addEventListener('click', () => {
+    saveState = loadSave();
+    const todayStr = getTodayStr();
+    const drawnToday =
+      saveState.todayTarotDate === todayStr
+        ? TAROT_DECK.find((c) => c.id === saveState.todayTarotId)
+        : null;
+
+    if (drawnToday) {
+      showTarotResult(drawnToday, false);
+    } else {
+      if (tarotPickView) tarotPickView.classList.remove('hidden');
+      if (tarotResultView) tarotResultView.classList.add('hidden');
+    }
+    if (tarotModal) tarotModal.classList.add('show');
+  });
+}
+
+if (btnCloseTarot) {
+  btnCloseTarot.addEventListener('click', () => tarotModal.classList.remove('show'));
+}
+
+document.querySelectorAll('.tarot-card-back').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const slot = Number(btn.dataset.slot || 0);
+    const todayStr = getTodayStr();
+    const idx = (hashDateString(todayStr) + slot * 3) % TAROT_DECK.length;
+    const picked = TAROT_DECK[idx];
+
+    saveState = updateSave((s) => {
+      s.todayTarotDate = todayStr;
+      s.todayTarotId = picked.id;
+      return s;
+    });
+
+    asmrAudio.playUnlockChime();
+    spawnParticle('star');
+    showTarotResult(picked, true);
+    setSpeech(`오늘의 카드는 [${picked.icon} ${picked.title}]! ${picked.keyword} ✨`);
+  });
+});
+
+if (btnApplyLuckyColor) {
+  btnApplyLuckyColor.addEventListener('click', () => {
+    if (!activeTarotCard) return;
+    saveState = updateSave((s) => {
+      s.currentColor = activeTarotCard.luckyColor;
+      return s;
+    });
+    applySlimeAppearance(saveState.currentBase, saveState.currentColor);
+    asmrAudio.playBubblePop(1.15);
+    tarotModal.classList.remove('show');
+    showToast(`오늘의 행운 컬러 [${activeTarotCard.luckyColorName}] 적용 완료! 🍀`);
+  });
+}
+
+// ==========================================
 // 9. Emotional Detox & Lightweight Reply + Once-a-Day Coupang Fortune
 // ==========================================
 const detoxModal = document.getElementById('detox-modal');
@@ -1975,7 +2088,7 @@ badgeObserver.observe(document.documentElement, { childList: true, subtree: true
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('./sw.js?v=54')
+      .register('./sw.js?v=55')
       .then((reg) => {
         reg.update().catch(() => {});
       })

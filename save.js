@@ -12,10 +12,8 @@ const DEFAULT_SAVE = {
   soundOn: true,
   currentBase: 'clear',
   currentColor: '#3af0c6',
-  squishGauge: 0,      // 0 ~ 100
-  capsulesReady: 1,    // Start with 1 welcome capsule!
-  unlockedHats: [],    // ['sprout', 'ribbon', ...]
-  equippedHat: '',     // '' = none
+  todayTarotDate: '',
+  todayTarotId: '',
   lastFortuneDate: ''  // YYYY-MM-DD so Coupang fortune only shows ONCE per day
 };
 

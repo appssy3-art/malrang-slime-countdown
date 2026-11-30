@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=54" />
+  <link rel="stylesheet" href="./styles.css?v=55" />
 </head>
 <body>
   <!-- Smartphone Camera AR Video Background Layer -->
@@ -80,13 +80,16 @@
         <div class="studio-pedestal"></div>
       </div>
 
-      <!-- Stage Top Quick Bar: Detox, Mood Color & AR -->
+      <!-- Stage Top Quick Bar: Detox, Mood Color & Daily Tarot -->
       <div class="stage-top-tools">
         <button type="button" class="stage-pill-btn detox-btn" id="btn-open-detox" title="오늘의 스트레스·속마음을 적고 말랑이를 문질러 날려보세요">
           <span>🫧 속마음 털어놓기</span>
         </button>
         <button type="button" class="stage-pill-btn craft-btn" id="btn-open-customize" title="말랑이 무드 컬러·질감 변경">
           <span>🎨 무드 컬러</span>
+        </button>
+        <button type="button" class="stage-pill-btn tarot-btn" id="btn-open-tarot" title="오늘의 타로 한 줄 운세 뽑기">
+          <span>🔮 오늘의 운세</span>
         </button>
       </div>
 
@@ -204,6 +207,62 @@
         <div>
           <label class="input-label">질감 타입</label>
           <div class="craft-grid-3" id="craft-base-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Daily Tarot / One-Line Fortune Modal (2030 Aesthetic) -->
+  <div class="modal-backdrop" id="tarot-modal" aria-hidden="true">
+    <div class="modal-dialog tarot-dialog">
+      <div class="modal-header">
+        <h2 class="modal-title">🔮 오늘의 말랑이 타로 운세</h2>
+        <button type="button" class="btn-close" id="btn-close-tarot" aria-label="닫기">✕</button>
+      </div>
+
+      <!-- Step 1: Pick 1 of 3 Minimal Tarot Cards -->
+      <div class="modal-body" id="tarot-pick-view">
+        <p class="tarot-subtitle">마음이 끌리는 카드 1장을 가볍게 눌러보세요.</p>
+        <div class="tarot-cards-row">
+          <button type="button" class="tarot-card-back" data-slot="0">
+            <span class="tarot-numeral">Ⅰ</span>
+            <span class="tarot-star-mark">✦</span>
+          </button>
+          <button type="button" class="tarot-card-back" data-slot="1">
+            <span class="tarot-numeral">Ⅱ</span>
+            <span class="tarot-star-mark">✦</span>
+          </button>
+          <button type="button" class="tarot-card-back" data-slot="2">
+            <span class="tarot-numeral">Ⅲ</span>
+            <span class="tarot-star-mark">✦</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Step 2: Revealed Daily Fortune -->
+      <div class="modal-body hidden" id="tarot-result-view">
+        <div class="tarot-reveal-card">
+          <div class="tarot-reveal-top">
+            <span class="tarot-reveal-numeral" id="tarot-reveal-numeral">ⅩⅦ</span>
+            <span class="tarot-reveal-keyword" id="tarot-reveal-keyword">뜻밖의 행운</span>
+          </div>
+          <div class="tarot-reveal-icon" id="tarot-reveal-icon">🌟</div>
+          <h3 class="tarot-reveal-title" id="tarot-reveal-title">별 (The Star)</h3>
+          <p class="tarot-reveal-text" id="tarot-reveal-text"></p>
+          <div class="tarot-reveal-advice" id="tarot-reveal-advice"></div>
+        </div>
+
+        <button type="button" class="btn-lucky-color-apply" id="btn-apply-lucky-color">
+          <span class="lucky-dot" id="tarot-lucky-dot"></span>
+          <span id="tarot-lucky-label">오늘의 행운 컬러 [민트 소다] 말랑이로 바꾸기</span>
+        </button>
+
+        <!-- Once-a-Day Fortune Prescription (if not yet shown today) -->
+        <div class="fortune-prescription-box hidden" id="tarot-coupang-box">
+          <div class="fortune-badge" id="tarot-coupang-badge"></div>
+          <p class="fortune-msg" id="tarot-coupang-msg"></p>
+          <a href="#" target="_blank" rel="noopener noreferrer" class="btn-fortune-cta" id="tarot-coupang-cta"></a>
+          <p class="fortune-disclosure">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
         </div>
       </div>
     </div>
@@ -362,6 +421,6 @@
       }
     }
   </script>
-  <script type="module" src="./app.js?v=54"></script>
+  <script type="module" src="./app.js?v=55"></script>
 </body>
 </html>
