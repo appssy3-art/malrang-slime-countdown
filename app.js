@@ -590,30 +590,31 @@ for (let i = 0; i < posAttr.count; i++) {
 }
 bodyGeo.computeVertexNormals();
 
-// Phase 1: Vertex Shader Touch Indentation & Jelly Ripple Uniforms
+// Phase 1: Vertex Shader Touch Indentation & Jelly Ripple + Fresnel Rim Uniforms
 const jellyUniforms = {
   uTouchPos: { value: [new THREE.Vector3(0, 0, 1.1), new THREE.Vector3(0, 0, 1.1), new THREE.Vector3(0, 0, 1.1)] },
   uTouchPower: { value: [0.0, 0.0, 0.0] },
-  uTime: { value: 0.0 }
+  uTime: { value: 0.0 },
+  uRimColor: { value: new THREE.Color(0x00bfa5) }
 };
 const touchVelocity = [0.0, 0.0, 0.0];
 const touchTargetPower = [0.0, 0.0, 0.0];
 
-// Vibrant Glossy Candy Jelly Slime Material (with 4 Base Texture Presets + Touch Shader)
+// Vibrant Glossy Candy Jelly Slime Material (with 4 Base Texture Presets + Touch & Fresnel Rim Shader)
 const jellyMat = new THREE.MeshPhysicalMaterial({
-  color: 0x3af0c6,
-  emissive: 0x11b58f,
-  emissiveIntensity: 0.25,
+  color: 0x1ee3b3,
+  emissive: 0x0b9e7a,
+  emissiveIntensity: 0.42,
   transparent: true,
-  opacity: 0.86,
-  roughness: 0.05,
+  opacity: 0.90,
+  roughness: 0.04,
   metalness: 0.0,
   clearcoat: 1.0,
-  clearcoatRoughness: 0.06,
-  ior: 1.45,
-  sheen: 0.6,
-  sheenColor: new THREE.Color(0xd6fff5),
-  sheenRoughness: 0.15,
+  clearcoatRoughness: 0.04,
+  ior: 1.48,
+  sheen: 0.85,
+  sheenColor: new THREE.Color(0xffffff),
+  sheenRoughness: 0.12,
   depthWrite: false
 });
 
@@ -621,6 +622,7 @@ jellyMat.onBeforeCompile = (shader) => {
   shader.uniforms.uTouchPos = jellyUniforms.uTouchPos;
   shader.uniforms.uTouchPower = jellyUniforms.uTouchPower;
   shader.uniforms.uTime = jellyUniforms.uTime;
+  shader.uniforms.uRimColor = jellyUniforms.uRimColor;
 
   shader.vertexShader = `
     uniform vec3 uTouchPos[3];
@@ -644,6 +646,23 @@ jellyMat.onBeforeCompile = (shader) => {
     }
     float microWave = sin(transformed.x * 5.0 + uTime * 3.8) * cos(transformed.y * 5.0 + uTime * 3.2) * 0.008;
     transformed += normal * microWave;
+    `
+  );
+
+  // Add rich Fresnel glass-drop contour & glowing rim in Fragment Shader so slime pops vividly against any background
+  shader.fragmentShader = `
+    uniform vec3 uRimColor;
+  ` + shader.fragmentShader;
+
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <dithering_fragment>',
+    `
+    #include <dithering_fragment>
+    vec3 viewDir = normalize(vViewPosition);
+    float fresnel = pow(1.0 - abs(dot(normal, viewDir)), 2.1);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, uRimColor, fresnel * 0.58);
+    gl_FragColor.rgb += vec3(1.0, 1.0, 1.0) * pow(fresnel, 3.8) * 0.48;
+    gl_FragColor.a = clamp(gl_FragColor.a + fresnel * 0.28, 0.0, 1.0);
     `
   );
 };
@@ -770,33 +789,40 @@ function rebuildInnerParts(partTypes = [], baseType = 'clear') {
 
 function applySlimeAppearance(baseId, colorHex, partsList) {
   const col = new THREE.Color(colorHex || '#3af0c6');
-  jellyMat.color.copy(col);
-  jellyMat.emissive.copy(col).multiplyScalar(0.35);
+  const hsl = { h: 0, s: 0, l: 0 };
+  col.getHSL(hsl);
+  // Boost saturation and deepen rim color so slime outline is ultra-crisp & vivid
+  const vividCol = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.15), Math.max(0.38, hsl.l * 0.92));
+  const deepRimCol = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.25), Math.max(0.22, hsl.l * 0.55));
+
+  jellyMat.color.copy(vividCol);
+  jellyMat.emissive.copy(vividCol).multiplyScalar(0.45);
+  jellyUniforms.uRimColor.value.copy(deepRimCol);
 
   if (baseId === 'clear') {
-    jellyMat.opacity = 0.76;
-    jellyMat.roughness = 0.04;
+    jellyMat.opacity = 0.84;
+    jellyMat.roughness = 0.03;
     jellyMat.clearcoat = 1.0;
-    jellyMat.sheen = 0.3;
+    jellyMat.sheen = 0.45;
     jellyMat.depthWrite = false;
   } else if (baseId === 'butter') {
-    jellyMat.opacity = 0.96;
-    jellyMat.roughness = 0.52;
-    jellyMat.clearcoat = 0.25;
+    jellyMat.opacity = 0.97;
+    jellyMat.roughness = 0.45;
+    jellyMat.clearcoat = 0.35;
     jellyMat.sheen = 1.0;
     jellyMat.depthWrite = true;
   } else if (baseId === 'crunchy') {
-    jellyMat.opacity = 0.82;
-    jellyMat.roughness = 0.32;
-    jellyMat.clearcoat = 0.85;
-    jellyMat.sheen = 0.5;
+    jellyMat.opacity = 0.86;
+    jellyMat.roughness = 0.25;
+    jellyMat.clearcoat = 0.95;
+    jellyMat.sheen = 0.6;
     jellyMat.depthWrite = false;
   } else {
     // glossy
-    jellyMat.opacity = 0.88;
-    jellyMat.roughness = 0.06;
+    jellyMat.opacity = 0.92;
+    jellyMat.roughness = 0.04;
     jellyMat.clearcoat = 1.0;
-    jellyMat.sheen = 0.75;
+    jellyMat.sheen = 0.85;
     jellyMat.depthWrite = false;
   }
   jellyMat.needsUpdate = true;
@@ -2455,7 +2481,7 @@ badgeObserver.observe(document.documentElement, { childList: true, subtree: true
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('./sw.js?v=48')
+      .register('./sw.js?v=49')
       .then((reg) => {
         reg.update().catch(() => {});
       })
