@@ -4,22 +4,22 @@
   --card-subtle: #F5F3EF;
   --border-light: #ECE7DF;
   --border-focus: #52D1B2;
-  
+
   --ink-primary: #272C2B;
   --ink-secondary: #64706D;
   --ink-muted: #9BA6A3;
-  
+
   --jelly-mint: #25D3A6;
   --jelly-mint-light: #E4FBF4;
   --jelly-mint-glow: rgba(37, 211, 166, 0.28);
-  
+
   --jelly-pink: #FF6584;
   --jelly-pink-light: #FFF0F3;
-  
+
   --radius-xl: 26px;
   --radius-lg: 18px;
   --radius-full: 9999px;
-  
+
   --shadow-card: 0 10px 30px -4px rgba(40, 48, 45, 0.05), 0 2px 8px -2px rgba(40, 48, 45, 0.03);
   --shadow-stage: inset 0 2px 6px rgba(255, 255, 255, 0.8), 0 16px 36px -8px rgba(37, 211, 166, 0.08), 0 4px 16px rgba(40, 48, 45, 0.04);
 }
@@ -30,7 +30,8 @@
   padding: 0;
 }
 
-html, body {
+html,
+body {
   min-height: 100%;
   margin: 0;
   padding: 0;
@@ -51,7 +52,7 @@ body {
   align-items: stretch;
   padding: max(6px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom));
   box-sizing: border-box;
-  background-image: 
+  background-image:
     radial-gradient(circle at 50% 0%, rgba(37, 211, 166, 0.08) 0%, transparent 60%),
     radial-gradient(circle at 100% 100%, rgba(255, 101, 132, 0.05) 0%, transparent 40%);
 }
@@ -70,35 +71,44 @@ body {
 
 /* Tablet & PC Desktop Responsive Experience */
 @media (min-width: 680px) {
-  html, body {
+
+  html,
+  body {
     overflow: auto;
   }
+
   body {
     height: auto;
     min-height: 100vh;
     padding: 20px 16px;
     align-items: center;
   }
+
   .app-layout {
     max-width: 640px;
     height: auto;
     justify-content: flex-start;
     gap: 14px;
   }
+
   .stage-panel {
     flex: initial !important;
     height: 420px !important;
   }
+
   .dday-hero-card {
     padding: 16px 24px !important;
   }
+
   .dday-giant {
     font-size: 2.9rem !important;
   }
+
   .quote-panel {
     padding: 18px 22px !important;
     gap: 12px !important;
   }
+
   .quote-body {
     font-size: 0.94rem !important;
     line-height: 1.6 !important;
@@ -111,6 +121,7 @@ body {
     max-width: 720px;
     gap: 16px;
   }
+
   .stage-panel {
     height: 480px !important;
   }
@@ -269,13 +280,13 @@ body {
   color: var(--ink-secondary);
 }
 
-/* 2. Interactive 3D Mascot Stage (Rich Aurora Twilight Studio so Translucent Jelly Pops Vividly!) */
+/* 2. Interactive 3D Mascot Stage (Harmonious Dreamy Pastel Studio — Bright, Cozy & High-Contrast for Jelly) */
 .stage-panel {
   flex: 1 1 auto;
   min-height: 240px;
-  background: radial-gradient(circle at 50% 42%, #2D3A64 0%, #1E2749 58%, #151B33 100%);
-  box-shadow: inset 0 2px 12px rgba(255, 255, 255, 0.15), 0 16px 36px -8px rgba(21, 27, 51, 0.28);
-  border-color: #2E3B68;
+  background: linear-gradient(165deg, #D9F2EC 0%, #E6E8FA 52%, #F6E4EE 100%);
+  box-shadow: inset 0 2px 10px rgba(255, 255, 255, 0.85), 0 14px 32px -8px rgba(130, 145, 175, 0.16);
+  border-color: #DCE8E6;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -283,7 +294,7 @@ body {
 }
 
 .stage-panel.is-sleeping {
-  background: radial-gradient(circle at 50% 42%, #1E2442 0%, #13182E 65%, #0D1021 100%);
+  background: linear-gradient(165deg, #CFD9F2 0%, #DCE0F7 55%, #E7DFF2 100%);
 }
 
 .stage-backdrop {
@@ -298,11 +309,11 @@ body {
   top: 48%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 270px;
-  height: 270px;
+  width: 260px;
+  height: 260px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(58, 240, 198, 0.38) 0%, rgba(168, 130, 255, 0.18) 52%, transparent 74%);
-  filter: blur(26px);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.72) 0%, rgba(168, 235, 220, 0.25) 55%, transparent 75%);
+  filter: blur(24px);
 }
 
 .studio-pedestal {
@@ -311,8 +322,8 @@ body {
   left: 50%;
   transform: translateX(-50%);
   width: 82%;
-  height: 3px;
-  background: linear-gradient(90deg, transparent, rgba(160, 245, 225, 0.32), transparent);
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(80, 95, 110, 0.14), transparent);
 }
 
 /* Speech Dialog */
@@ -420,10 +431,25 @@ body {
 }
 
 @keyframes floatPastelUp {
-  0% { opacity: 0; transform: translateY(10px) scale(0.65); }
-  20% { opacity: 1; transform: translateY(-4px) scale(1.1); }
-  75% { opacity: 0.9; transform: translateY(-35px) scale(1.0); }
-  100% { opacity: 0; transform: translateY(-55px) scale(0.85); }
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.65);
+  }
+
+  20% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.1);
+  }
+
+  75% {
+    opacity: 0.9;
+    transform: translateY(-35px) scale(1.0);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-55px) scale(0.85);
+  }
 }
 
 /* Stage Bottom Controls Bar */
@@ -502,7 +528,8 @@ body {
   border-radius: var(--radius-full);
   cursor: pointer;
   transition: all 0.15s ease;
-  white-space: nowrap !important; /* CRITICAL: Never break letters vertically */
+  white-space: nowrap !important;
+  /* CRITICAL: Never break letters vertically */
   flex-shrink: 0;
   line-height: 1.1;
   user-select: none;
@@ -533,18 +560,22 @@ body {
     bottom: 8px;
     gap: 4px;
   }
+
   .status-indicator {
     padding: 3.5px 7px;
     max-width: 105px;
   }
+
   .status-text {
     font-size: 0.66rem;
   }
+
   .tab-btn {
     padding: 3.5px 5.5px;
     font-size: 0.66rem;
     gap: 2px;
   }
+
   .tab-icon {
     width: 10px;
     height: 10px;
@@ -555,8 +586,10 @@ body {
   .status-indicator {
     max-width: 85px;
   }
+
   .tab-icon {
-    display: none; /* Hide icon on ultra-narrow phones to ensure 100% clean horizontal text */
+    display: none;
+    /* Hide icon on ultra-narrow phones to ensure 100% clean horizontal text */
   }
 }
 
@@ -1074,8 +1107,13 @@ body.ar-active .quote-panel {
 }
 
 @keyframes pulseGuide {
-  from { transform: scale(0.98); }
-  to { transform: scale(1.03); }
+  from {
+    transform: scale(0.98);
+  }
+
+  to {
+    transform: scale(1.03);
+  }
 }
 
 .detox-chars-wrap {

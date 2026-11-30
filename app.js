@@ -2478,7 +2478,7 @@ badgeObserver.observe(document.documentElement, { childList: true, subtree: true
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('./sw.js?v=50')
+      .register('./sw.js?v=51')
       .then((reg) => {
         reg.update().catch(() => {});
       })

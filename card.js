@@ -114,33 +114,33 @@ export function renderSquareCardCanvas({
   ctx.stroke();
   ctx.restore();
 
-  // 3. Inner Stage Window (Deep Aurora Twilight Stage so Translucent Slime & Inner 3D Parts Pop Like a Jewel!)
+  // 3. Inner Stage Window (Soft Dreamy Pastel Studio matching the app's cozy vibe)
   const stageX = 112;
   const stageY = 235;
   const stageW = size - 224;
   const stageH = 490;
 
   ctx.save();
-  const stageGrad = ctx.createRadialGradient(size / 2, stageY + stageH * 0.54, 20, size / 2, stageY + stageH * 0.54, 430);
-  stageGrad.addColorStop(0, `rgb(${Math.min(255, Math.round(rgb.r * 0.35 + 48))}, ${Math.min(255, Math.round(rgb.g * 0.35 + 62))}, ${Math.min(255, Math.round(rgb.b * 0.35 + 104))})`);
-  stageGrad.addColorStop(0.52, '#212B4E');
-  stageGrad.addColorStop(1, '#141B33');
+  const stageGrad = ctx.createLinearGradient(stageX, stageY, stageX + stageW, stageY + stageH);
+  stageGrad.addColorStop(0, '#D7F2EB');
+  stageGrad.addColorStop(0.52, '#E5E7FA');
+  stageGrad.addColorStop(1, '#F6E2EE');
   ctx.fillStyle = stageGrad;
   ctx.beginPath();
   ctx.roundRect(stageX, stageY, stageW, stageH, 42);
   ctx.fill();
 
-  // Glowing Aura Halo right behind the slime
-  const haloGrad = ctx.createRadialGradient(size / 2, stageY + stageH * 0.54, 10, size / 2, stageY + stageH * 0.54, 235);
-  haloGrad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.50)`);
-  haloGrad.addColorStop(0.6, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.16)`);
-  haloGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  // Soft Glowing Aura Halo behind the slime
+  const haloGrad = ctx.createRadialGradient(size / 2, stageY + stageH * 0.54, 15, size / 2, stageY + stageH * 0.54, 240);
+  haloGrad.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+  haloGrad.addColorStop(0.55, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.24)`);
+  haloGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = haloGrad;
   ctx.beginPath();
-  ctx.arc(size / 2, stageY + stageH * 0.54, 235, 0, Math.PI * 2);
+  ctx.arc(size / 2, stageY + stageH * 0.54, 240, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.strokeStyle = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.65)`;
+  ctx.strokeStyle = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.45)`;
   ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.roundRect(stageX, stageY, stageW, stageH, 42);
