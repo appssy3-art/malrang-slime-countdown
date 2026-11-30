@@ -9,7 +9,6 @@ import { asmrAudio } from './audio.js';
 import {
   SLIME_BASES,
   SLIME_COLORS,
-  SLIME_HATS,
   DETOX_REACTIONS,
   pickFortunePrescription
 } from './data.js';
@@ -663,112 +662,7 @@ const slimeBody = new THREE.Mesh(bodyGeo, jellyMat);
 slimeBody.renderOrder = 2;
 slimeGroup.add(slimeBody);
 
-// ==========================================
-// 3D Head Accessories System (Unlocked via Jelly Capsules)
-// ==========================================
-const hatAnchor = new THREE.Group();
-hatAnchor.position.set(0, 0.96, 0.06);
-slimeGroup.add(hatAnchor);
-
-let activePartPhysics = []; // kept empty for clean crystal-clear slime body
-
-function buildHatMesh(hatId) {
-  const g = new THREE.Group();
-
-  if (hatId === 'sprout') {
-    const stemMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.35 });
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.24, 12), stemMat);
-    stem.position.y = 0.10;
-    const leafGeo = new THREE.SphereGeometry(0.11, 14, 10);
-    leafGeo.scale(1.3, 0.35, 0.75);
-    const leafL = new THREE.Mesh(leafGeo, stemMat);
-    leafL.position.set(-0.11, 0.23, 0);
-    leafL.rotation.z = 0.45;
-    const leafR = new THREE.Mesh(leafGeo, stemMat);
-    leafR.position.set(0.11, 0.23, 0);
-    leafR.rotation.z = -0.45;
-    g.add(stem, leafL, leafR);
-  } else if (hatId === 'ribbon') {
-    const ribMat = new THREE.MeshPhysicalMaterial({ color: 0xff5c93, roughness: 0.25, clearcoat: 0.8 });
-    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 12), ribMat);
-    const wingGeo = new THREE.ConeGeometry(0.14, 0.24, 14);
-    const wingL = new THREE.Mesh(wingGeo, ribMat);
-    wingL.rotation.z = -Math.PI / 2.2;
-    wingL.position.set(-0.14, 0.02, 0);
-    const wingR = new THREE.Mesh(wingGeo, ribMat);
-    wingR.rotation.z = Math.PI / 2.2;
-    wingR.position.set(0.14, 0.02, 0);
-    g.position.set(0.28, 0.02, 0.14);
-    g.rotation.z = -0.25;
-    g.add(knot, wingL, wingR);
-  } else if (hatId === 'sunglasses') {
-    const frameMat = new THREE.MeshPhysicalMaterial({ color: 0x18181b, roughness: 0.15, clearcoat: 1.0 });
-    const lensGeo = new THREE.BoxGeometry(0.32, 0.18, 0.06);
-    const lensL = new THREE.Mesh(lensGeo, frameMat);
-    lensL.position.set(-0.22, -0.78, 0.96);
-    const lensR = new THREE.Mesh(lensGeo, frameMat);
-    lensR.position.set(0.22, -0.78, 0.96);
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.05), frameMat);
-    bridge.position.set(0, -0.76, 0.96);
-    g.add(lensL, lensR, bridge);
-  } else if (hatId === 'crown') {
-    const goldMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.65, roughness: 0.2, clearcoat: 1.0 });
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.20, 0.12, 16), goldMat);
-    base.position.y = 0.05;
-    g.add(base);
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 8), goldMat);
-      tip.position.set(Math.cos(a) * 0.18, 0.17, Math.sin(a) * 0.18);
-      g.add(tip);
-    }
-  } else if (hatId === 'halo') {
-    const haloMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.85, roughness: 0.15 });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.042, 14, 32), haloMat);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.22;
-    g.add(ring);
-  } else if (hatId === 'headphones') {
-    const bandMat = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, roughness: 0.25, clearcoat: 0.9 });
-    const padMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.05, 12, 32, Math.PI), bandMat);
-    arch.position.set(0, -0.62, 0.05);
-    const padL = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.10, 16), padMat);
-    padL.rotation.z = Math.PI / 2;
-    padL.position.set(-0.76, -0.65, 0.05);
-    const padR = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.10, 16), padMat);
-    padR.rotation.z = Math.PI / 2;
-    padR.position.set(0.76, -0.65, 0.05);
-    g.add(arch, padL, padR);
-  } else if (hatId === 'star_pin') {
-    const starMat = new THREE.MeshPhysicalMaterial({ color: 0xfde047, emissive: 0xfbbf24, emissiveIntensity: 0.35, clearcoat: 1.0 });
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), starMat);
-    star.scale.set(1.1, 1.1, 0.45);
-    star.position.set(-0.32, 0.02, 0.22);
-    star.rotation.z = 0.3;
-    g.add(star);
-  } else if (hatId === 'tophat') {
-    const hatMat = new THREE.MeshPhysicalMaterial({ color: 0x27272a, roughness: 0.35, clearcoat: 0.5 });
-    const bandMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e });
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 24), hatMat);
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.20, 0.30, 20), hatMat);
-    crown.position.y = 0.16;
-    const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.21, 0.06, 20), bandMat);
-    ribbon.position.y = 0.05;
-    g.add(brim, crown, ribbon);
-  }
-
-  return g;
-}
-
-function applyEquippedHat(hatId) {
-  while (hatAnchor.children.length > 0) {
-    hatAnchor.remove(hatAnchor.children[0]);
-  }
-  if (!hatId) return;
-  const mesh = buildHatMesh(hatId);
-  hatAnchor.add(mesh);
-}
+let activePartPhysics = []; // Clean crystal-clear slime body
 
 function applySlimeAppearance(baseId, colorHex) {
   const col = new THREE.Color(colorHex || '#3af0c6');
@@ -1287,41 +1181,6 @@ if (btnAuto) {
 let saveState = loadSave();
 asmrAudio.setSoundOn(saveState.soundOn);
 applySlimeAppearance(saveState.currentBase, saveState.currentColor);
-applyEquippedHat(saveState.equippedHat);
-
-const capsuleGaugeBadge = document.getElementById('capsule-gauge-badge');
-const btnOpenCapsule = document.getElementById('btn-open-capsule');
-
-function syncCapsuleBadge() {
-  if (!capsuleGaugeBadge || !btnOpenCapsule) return;
-  if (saveState.capsulesReady > 0) {
-    capsuleGaugeBadge.textContent = `${saveState.capsulesReady}개!`;
-    btnOpenCapsule.classList.add('has-capsule');
-  } else {
-    capsuleGaugeBadge.textContent = `${Math.min(99, Math.round(saveState.squishGauge))}%`;
-    btnOpenCapsule.classList.remove('has-capsule');
-  }
-}
-syncCapsuleBadge();
-
-function addSquishEnergy(amount = 8) {
-  let gotNewCapsule = false;
-  saveState = updateSave((s) => {
-    s.squishGauge = (s.squishGauge || 0) + amount;
-    if (s.squishGauge >= 100) {
-      s.squishGauge -= 100;
-      s.capsulesReady = (s.capsulesReady || 0) + 1;
-      gotNewCapsule = true;
-    }
-    return s;
-  });
-  syncCapsuleBadge();
-  if (gotNewCapsule) {
-    asmrAudio.playUnlockChime();
-    spawnParticle('star');
-    showToast('🎁 말랑이 캡슐 게이지 100%! 상단 [🎁 캡슐]을 열어보세요!');
-  }
-}
 
 const soundIcon = document.getElementById('sound-icon');
 const btnSoundToggle = document.getElementById('btn-sound-toggle');
@@ -1455,7 +1314,6 @@ canvas.addEventListener('pointerdown', (e) => {
     });
 
     triggerDetoxMeltNear(e.clientX, e.clientY);
-    addSquishEnergy(10);
     if (navigator.vibrate) navigator.vibrate(25);
   }
 });
@@ -1535,7 +1393,6 @@ function releaseSlime(e) {
     state.action = 'fall';
     state.vx = THREE.MathUtils.clamp(pointerVel.x, -7.5, 7.5);
     state.vy = THREE.MathUtils.clamp(pointerVel.y, -5, 8.5);
-    addSquishEnergy(12);
     if (moodStatus) moodStatus.textContent = '시원하게 날아가는 중!';
     if (navigator.vibrate) navigator.vibrate(30);
   }
@@ -1814,16 +1671,13 @@ function animate(now) {
 }
 
 // ==========================================
-// 7. Slime Customize Modal (Color, Texture & 3D Hat Closet)
+// 7. Minimalist Mood Color & Texture Modal
 // ==========================================
 const customizeModal = document.getElementById('customize-modal');
 const btnOpenCustomize = document.getElementById('btn-open-customize');
 const btnCloseCustomize = document.getElementById('btn-close-customize');
 const craftColorList = document.getElementById('craft-color-list');
 const craftBaseList = document.getElementById('craft-base-list');
-const hatClosetGrid = document.getElementById('hat-closet-grid');
-const hatCountLabel = document.getElementById('hat-count-label');
-const btnUnequipHat = document.getElementById('btn-unequip-hat');
 
 function renderCustomizeModal() {
   saveState = loadSave();
@@ -1874,43 +1728,6 @@ function renderCustomizeModal() {
       craftBaseList.appendChild(btn);
     });
   }
-
-  if (hatCountLabel) {
-    hatCountLabel.textContent = `${saveState.unlockedHats.length}/${SLIME_HATS.length}`;
-  }
-
-  if (hatClosetGrid) {
-    hatClosetGrid.innerHTML = '';
-    SLIME_HATS.forEach((hat) => {
-      const unlocked = saveState.unlockedHats.includes(hat.id);
-      const equipped = saveState.equippedHat === hat.id;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `hat-item-btn ${equipped ? 'equipped' : ''} ${!unlocked ? 'locked' : ''}`;
-      btn.disabled = !unlocked;
-      btn.innerHTML = `
-        <span class="hat-icon">${unlocked ? hat.icon : '🔒'}</span>
-        <div>
-          <div class="hat-name">${unlocked ? hat.name : '미획득 (캡슐)'}</div>
-          <div class="hat-rarity">${unlocked ? (equipped ? '착용 중 ✨' : hat.rarity) : hat.rarity}</div>
-        </div>
-      `;
-      if (unlocked) {
-        btn.addEventListener('click', () => {
-          const nextHat = equipped ? '' : hat.id;
-          saveState = updateSave((s) => {
-            s.equippedHat = nextHat;
-            return s;
-          });
-          applyEquippedHat(nextHat);
-          asmrAudio.playBubblePop(1.25);
-          renderCustomizeModal();
-          showToast(nextHat ? `[${hat.icon} ${hat.name}] 착용 완료!` : '모자를 벗었어요.');
-        });
-      }
-      hatClosetGrid.appendChild(btn);
-    });
-  }
 }
 
 if (btnOpenCustomize) {
@@ -1922,111 +1739,6 @@ if (btnOpenCustomize) {
 
 if (btnCloseCustomize) {
   btnCloseCustomize.addEventListener('click', () => customizeModal.classList.remove('show'));
-}
-
-if (btnUnequipHat) {
-  btnUnequipHat.addEventListener('click', () => {
-    saveState = updateSave((s) => {
-      s.equippedHat = '';
-      return s;
-    });
-    applyEquippedHat('');
-    renderCustomizeModal();
-    showToast('모자를 벗었어요.');
-  });
-}
-
-// ==========================================
-// 8. Jelly Capsule Gacha Modal (Pop to Unlock 3D Hats)
-// ==========================================
-const capsuleModal = document.getElementById('capsule-modal');
-const btnCloseCapsule = document.getElementById('btn-close-capsule');
-const capsuleOrb = document.getElementById('capsule-orb');
-const capsuleStatusTitle = document.getElementById('capsule-status-title');
-const capsuleStatusDesc = document.getElementById('capsule-status-desc');
-const capsuleProgressFill = document.getElementById('capsule-progress-fill');
-const btnPopCapsule = document.getElementById('btn-pop-capsule');
-
-function renderCapsuleModal() {
-  saveState = loadSave();
-  if (capsuleOrb) {
-    capsuleOrb.textContent = saveState.capsulesReady > 0 ? '🎁' : '🫧';
-    capsuleOrb.classList.remove('pop');
-  }
-  if (capsuleStatusTitle) {
-    capsuleStatusTitle.textContent =
-      saveState.capsulesReady > 0
-        ? `보유 중인 젤리 캡슐: ${saveState.capsulesReady}개!`
-        : `다음 캡슐까지 ${Math.round(saveState.squishGauge)}% 모였어요`;
-  }
-  if (capsuleStatusDesc) {
-    capsuleStatusDesc.textContent =
-      saveState.capsulesReady > 0
-        ? '캡슐을 톡! 터뜨리면 말랑이 머리에 씌울 수 있는 3D 액세서리가 나와요!'
-        : '말랑이를 꾹꾹 누르고 던지면 게이지가 금방 차올라요! (100% 달성 시 캡슐 1개)';
-  }
-  if (capsuleProgressFill) {
-    capsuleProgressFill.style.width = `${Math.min(100, Math.round(saveState.squishGauge))}%`;
-  }
-  if (btnPopCapsule) {
-    btnPopCapsule.disabled = saveState.capsulesReady <= 0;
-    btnPopCapsule.textContent =
-      saveState.capsulesReady > 0 ? '✨ 캡슐 톡! 열어보기' : '말랑이를 더 주물러서 게이지 채우기';
-  }
-}
-
-if (btnOpenCapsule) {
-  btnOpenCapsule.addEventListener('click', () => {
-    renderCapsuleModal();
-    capsuleModal.classList.add('show');
-  });
-}
-
-if (btnCloseCapsule) {
-  btnCloseCapsule.addEventListener('click', () => capsuleModal.classList.remove('show'));
-}
-
-if (btnPopCapsule) {
-  btnPopCapsule.addEventListener('click', () => {
-    if (saveState.capsulesReady <= 0) return;
-
-    const lockedHats = SLIME_HATS.filter((h) => !saveState.unlockedHats.includes(h.id));
-    const pool = lockedHats.length > 0 ? lockedHats : SLIME_HATS;
-    const picked = pool[Math.floor(Math.random() * pool.length)];
-    const isNew = !saveState.unlockedHats.includes(picked.id);
-
-    saveState = updateSave((s) => {
-      s.capsulesReady = Math.max(0, (s.capsulesReady || 1) - 1);
-      if (isNew) s.unlockedHats.push(picked.id);
-      s.equippedHat = picked.id;
-      return s;
-    });
-
-    applyEquippedHat(picked.id);
-    syncCapsuleBadge();
-    asmrAudio.playUnlockChime();
-    spawnParticle('star');
-    spawnParticle('heart');
-
-    if (capsuleOrb) {
-      capsuleOrb.textContent = picked.icon;
-      capsuleOrb.classList.add('pop');
-    }
-    if (capsuleStatusTitle) {
-      capsuleStatusTitle.textContent = isNew
-        ? `🎉 새 아이템 획득! [${picked.icon} ${picked.name}]`
-        : `✨ [${picked.icon} ${picked.name}] 바로 착용!`;
-    }
-    if (capsuleStatusDesc) {
-      capsuleStatusDesc.textContent = `${picked.desc} — 말랑이 머리 위에 바로 씌워줬어요!`;
-    }
-    if (btnPopCapsule) {
-      btnPopCapsule.disabled = saveState.capsulesReady <= 0;
-      btnPopCapsule.textContent =
-        saveState.capsulesReady > 0 ? `✨ 남은 캡슐(${saveState.capsulesReady}개) 더 열기` : '모두 열었어요! 더 놀아서 게이지 채우기';
-    }
-    setSpeech(`우와! 내 머리 위에 ${picked.icon} ${picked.name} 생겼다!! 어때? ✨`);
-  });
 }
 
 // ==========================================
@@ -2097,8 +1809,6 @@ if (btnStartDetox) {
 }
 
 function openDetoxDoneModal(detoxText = '') {
-  addSquishEnergy(35); // Reward capsule energy for completing detox!
-
   if (detoxReplyText) {
     const reply = DETOX_REACTIONS[Math.floor(Math.random() * DETOX_REACTIONS.length)];
     detoxReplyText.textContent = `"${reply}"`;
@@ -2265,7 +1975,7 @@ badgeObserver.observe(document.documentElement, { childList: true, subtree: true
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('./sw.js?v=53')
+      .register('./sw.js?v=54')
       .then((reg) => {
         reg.update().catch(() => {});
       })

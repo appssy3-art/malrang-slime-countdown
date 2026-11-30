@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=53" />
+  <link rel="stylesheet" href="./styles.css?v=54" />
 </head>
 <body>
   <!-- Smartphone Camera AR Video Background Layer -->
@@ -80,17 +80,13 @@
         <div class="studio-pedestal"></div>
       </div>
 
-      <!-- Stage Top Quick Bar: Detox, Customize & Jelly Capsule Gacha -->
+      <!-- Stage Top Quick Bar: Detox, Mood Color & AR -->
       <div class="stage-top-tools">
         <button type="button" class="stage-pill-btn detox-btn" id="btn-open-detox" title="오늘의 스트레스·속마음을 적고 말랑이를 문질러 날려보세요">
           <span>🫧 속마음 털어놓기</span>
         </button>
-        <button type="button" class="stage-pill-btn craft-btn" id="btn-open-customize" title="말랑이 색·질감·3D 모자 꾸미기">
-          <span>🎨 꾸미기</span>
-        </button>
-        <button type="button" class="stage-pill-btn capsule-btn" id="btn-open-capsule" title="말랑이를 꾹꾹 눌러 게이지를 채우고 3D 모자·아이템을 뽑아보세요!">
-          <span>🎁 캡슐</span>
-          <span class="badge-count" id="capsule-gauge-badge">0%</span>
+        <button type="button" class="stage-pill-btn craft-btn" id="btn-open-customize" title="말랑이 무드 컬러·질감 변경">
+          <span>🎨 무드 컬러</span>
         </button>
       </div>
 
@@ -191,62 +187,24 @@
     </footer>
   </div>
 
-  <!-- Slime Customize Modal (Color, Texture & 3D Hat Closet) -->
+  <!-- Minimalist Slime Mood Color & Texture Modal -->
   <div class="modal-backdrop" id="customize-modal" aria-hidden="true">
     <div class="modal-dialog craft-dialog">
       <div class="modal-header">
-        <h2 class="modal-title">🎨 말랑이 꾸미기 옷장</h2>
+        <h2 class="modal-title">🎨 말랑이 무드 컬러 & 질감</h2>
         <button type="button" class="btn-close" id="btn-close-customize" aria-label="닫기">✕</button>
       </div>
 
       <div class="modal-body">
         <div>
-          <label class="input-label">1. 젤리 컬러 (6종)</label>
+          <label class="input-label">컬러 팔레트</label>
           <div class="craft-color-list" id="craft-color-list"></div>
         </div>
 
         <div>
-          <label class="input-label">2. 젤리 질감 (3종)</label>
+          <label class="input-label">질감 타입</label>
           <div class="craft-grid-3" id="craft-base-list"></div>
         </div>
-
-        <div>
-          <div class="label-row">
-            <label class="input-label">3. 머리 위 3D 액세서리 (<span id="hat-count-label">0/8</span>)</label>
-            <button type="button" class="btn-mini-clear" id="btn-unequip-hat">모자 벗기</button>
-          </div>
-          <div class="hat-closet-grid" id="hat-closet-grid"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Jelly Capsule Gacha Modal -->
-  <div class="modal-backdrop" id="capsule-modal" aria-hidden="true">
-    <div class="modal-dialog">
-      <div class="modal-header">
-        <h2 class="modal-title">🎁 말랑이 젤리 캡슐 뽑기</h2>
-        <button type="button" class="btn-close" id="btn-close-capsule" aria-label="닫기">✕</button>
-      </div>
-
-      <div class="modal-body">
-        <div class="capsule-stage-box" id="capsule-stage-box">
-          <div class="capsule-orb" id="capsule-orb">🫧</div>
-          <div class="capsule-status-title" id="capsule-status-title">보유 중인 캡슐: 1개</div>
-          <p class="capsule-status-desc" id="capsule-status-desc">
-            말랑이를 꾹꾹 누르고 던지면 게이지가 차올라요! 100%가 되면 새 3D 액세서리 캡슐을 1개 받습니다.
-          </p>
-        </div>
-
-        <div class="capsule-progress-track">
-          <div class="capsule-progress-fill" id="capsule-progress-fill" style="width: 0%;"></div>
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button type="button" class="btn btn-solid" id="btn-pop-capsule" style="width: 100%;">
-          ✨ 캡슐 톡! 열어보기
-        </button>
       </div>
     </div>
   </div>
@@ -404,6 +362,6 @@
       }
     }
   </script>
-  <script type="module" src="./app.js?v=53"></script>
+  <script type="module" src="./app.js?v=54"></script>
 </body>
 </html>
