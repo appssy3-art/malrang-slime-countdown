@@ -66,7 +66,30 @@ const I18N = {
       '네가 생각하는 것보다 넌 훨씬 빛나고 맑게 멋진 사람이야!',
       '오늘 할 일이 많아도 괜찮아. 하나씩 몽글몽글 해결하면 금방 끝나!',
       '여기까지 버텨온 것만으로도 이미 대단해. 토닥토닥!',
-      '넘어져도 젤리처럼 다시 탱글하게 일어나면 그만이야. 화이팅!'
+      '넘어져도 젤리처럼 다시 탱글하게 일어나면 그만이야. 화이팅!',
+      '남의 속도에 맞추느라 내 리듬을 잃어버리지 말자. 지금도 충분히 잘 가고 있어.',
+      '오늘 하루가 조금 삐걱거렸다면, 내일은 더 매끈하게 굴러갈 차례야.',
+      '완벽하지 않아도 괜찮아. 적당히 대충, 하지만 꾸준히 해내는 게 진짜 실력이야.',
+      '머리가 복잡할 땐 따뜻한 물 한 잔 마시고 딱 5분만 멍때려 보자.',
+      '사소한 일에 너무 마음 쓰지 마. 일주일 뒤엔 기억도 안 날 일들이 대부분이야.',
+      '지금 고민하는 그 일, 생각보다 훨씬 부드럽게 풀릴 거니까 걱정 내려놔.',
+      '오늘따라 아무것도 하기 싫다면, 그건 네가 게으른 게 아니라 충전이 필요하다는 신호야.',
+      '좋은 일은 늘 예고 없이 조용히 찾아온대. 오늘이 바로 그날일지도 몰라!',
+      '실수 좀 하면 어때. 젤리는 찌그러져도 금방 원래 모양으로 돌아오는 걸.',
+      '오늘 만나는 작은 행운 하나에 크게 웃을 수 있는 하루가 되길 바라.',
+      '누군가의 말 한마디에 하루 종일 흔들리지 마. 네 가치는 네가 제일 잘 알잖아.',
+      '바쁜 와중에도 하늘 한 번 올려다볼 여유는 챙기자. 생각보다 구름이 예쁠지도!',
+      '지나간 어제는 바꿀 수 없고, 다가올 내일은 아직 안 왔어. 딱 오늘만 잘 버텨보자.',
+      '남들 눈치 보느라 정작 내 기분을 뒷전으로 미루지 마. 오늘의 주인공은 너야.',
+      '별일 없이 무사히 지나간 평범한 하루도 사실은 엄청난 행운이야.',
+      '오늘 나에게 가장 다정한 사람은 다른 누구도 아닌 나 자신이었으면 좋겠어.',
+      '힘이 들 땐 잠시 내려놓고 한숨 크게 쉬어도 돼. 아무도 뭐라고 안 해.',
+      '어제보다 딱 1밀리미터만 더 가벼운 마음으로 오늘을 살아보자.',
+      '마음이 몽글몽글해지는 좋아하는 노래 한 곡 들으면서 잠깐 숨 고르기!',
+      '네가 진심을 다한 시간들은 절대 사라지지 않고 결국 너를 지켜줄 거야.',
+      '오늘 저녁엔 맛있는 거 먹으면서 스스로에게 수고했다고 한마디 해줘.',
+      '흐린 날 뒤에는 꼭 맑은 하늘이 오듯, 답답한 기분도 곧 맑게 갤 거야.',
+      '오늘도 이 자리까지 걸어온 네가 정말 멋져. 푹 자고 내일 또 만나자!'
     ],
     status: {
       bouncing: '통통 튀는 중',
@@ -134,7 +157,18 @@ const I18N = {
       'You are so much brighter, clearer, and more amazing than you think!',
       'Lots to do today? No worries. Take it one soft little bubble at a time!',
       'Just getting this far is already incredible. Proud of you!',
-      'Even if you tumble, you will bounce right back up like mochi. You got this!'
+      'Even if you tumble, you will bounce right back up like mochi. You got this!',
+      'Do not lose your own rhythm trying to match someone else’s pace.',
+      'If today felt a little bumpy, tomorrow is your turn to roll smoothly.',
+      'You do not have to be perfect. Showing up gently every day is real strength.',
+      'Drink a glass of warm water and let your mind float blank for five quiet minutes.',
+      'Most things stressing you out today won’t even matter a week from now.',
+      'If you feel like doing nothing today, it’s just your battery asking for a recharge.',
+      'Good things often arrive quietly without warning. Today might be that day.',
+      'Mistakes happen—even jelly gets squished before bouncing right back into shape.',
+      'Take a second to look up at the sky today. You deserve a breather.',
+      'Be the kindest person to yourself today.',
+      'Treat yourself to something sweet tonight—you earned it just by making it through.'
     ],
     status: {
       bouncing: 'Bouncing around',
@@ -1753,7 +1787,7 @@ const tarotPickView = document.getElementById('tarot-pick-view');
 const tarotResultView = document.getElementById('tarot-result-view');
 const tarotRevealNumeral = document.getElementById('tarot-reveal-numeral');
 const tarotRevealKeyword = document.getElementById('tarot-reveal-keyword');
-const tarotRevealIcon = document.getElementById('tarot-reveal-icon');
+const tarotEmblemWrap = document.getElementById('tarot-emblem-wrap');
 const tarotRevealTitle = document.getElementById('tarot-reveal-title');
 const tarotRevealText = document.getElementById('tarot-reveal-text');
 const tarotRevealAdvice = document.getElementById('tarot-reveal-advice');
@@ -1765,6 +1799,16 @@ const tarotCoupangBadge = document.getElementById('tarot-coupang-badge');
 const tarotCoupangMsg = document.getElementById('tarot-coupang-msg');
 const tarotCoupangCta = document.getElementById('tarot-coupang-cta');
 
+const TAROT_SVGS = {
+  star: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M24 5 L27.2 20.8 L43 24 L27.2 27.2 L24 43 L20.8 27.2 L5 24 L20.8 20.8 Z"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="36" cy="12" r="1.5" fill="currentColor"/><circle cx="36" cy="36" r="1.5" fill="currentColor"/></svg>`,
+  sun: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="24" cy="24" r="9"/><path d="M24 4v5M24 39v5M4 24h5M39 24h5M9.8 9.8l3.6 3.6M34.6 34.6l3.6 3.6M38.2 9.8l-3.6 3.6M13.4 34.6l-3.6 3.6"/></svg>`,
+  moon: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M31 11A14 14 0 1 0 37 33 11 11 0 1 1 31 11Z"/><circle cx="34" cy="14" r="1.5" fill="currentColor"/><circle cx="39" cy="22" r="1" fill="currentColor"/></svg>`,
+  lovers: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="19" cy="24" r="10"/><circle cx="29" cy="24" r="10"/><path d="M24 14 L25.5 18.5 L30 20 L25.5 21.5 L24 26 L22.5 21.5 L18 20 L22.5 18.5 Z"/></svg>`,
+  chariot: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M24 6 L37 22 L24 42 L11 22 Z"/><path d="M24 6v36M11 22h26"/></svg>`,
+  chalice: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 13h22c0 10-4.5 16-11 16S13 23 13 13Z"/><path d="M24 29v11M16 40h16"/><path d="M24 7v3M18 8l1.5 2.5M30 8l-1.5 2.5"/></svg>`,
+  wheel: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="24" cy="24" r="16"/><circle cx="24" cy="24" r="5"/><path d="M24 8v11M24 29v11M8 24h11M29 24h11M12.7 12.7l7.8 7.8M27.5 27.5l7.8 7.8M35.3 12.7l-7.8 7.8M20.5 27.5l-7.8 7.8"/></svg>`
+};
+
 let activeTarotCard = null;
 
 function showTarotResult(card, triggerCoupangCheck = true) {
@@ -1774,10 +1818,10 @@ function showTarotResult(card, triggerCoupangCheck = true) {
 
   if (tarotRevealNumeral) tarotRevealNumeral.textContent = card.numeral;
   if (tarotRevealKeyword) tarotRevealKeyword.textContent = card.keyword;
-  if (tarotRevealIcon) tarotRevealIcon.textContent = card.icon;
+  if (tarotEmblemWrap) tarotEmblemWrap.innerHTML = TAROT_SVGS[card.svgType] || TAROT_SVGS.star;
   if (tarotRevealTitle) tarotRevealTitle.textContent = card.title;
   if (tarotRevealText) tarotRevealText.textContent = card.text;
-  if (tarotRevealAdvice) tarotRevealAdvice.textContent = `💡 ${card.advice}`;
+  if (tarotRevealAdvice) tarotRevealAdvice.textContent = card.advice;
   if (tarotLuckyDot) tarotLuckyDot.style.backgroundColor = card.luckyColor;
   if (tarotLuckyLabel) tarotLuckyLabel.textContent = `행운 컬러 [${card.luckyColorName}] 말랑이로 바꾸기`;
 
@@ -1836,7 +1880,7 @@ document.querySelectorAll('.tarot-card-back').forEach((btn) => {
     asmrAudio.playUnlockChime();
     spawnParticle('star');
     showTarotResult(picked, true);
-    setSpeech(`오늘의 카드는 [${picked.icon} ${picked.title}]! ${picked.keyword} ✨`);
+    setSpeech(`오늘의 타로 카드는 [${picked.title}] — ${picked.keyword}`);
   });
 });
 
@@ -2088,7 +2132,7 @@ badgeObserver.observe(document.documentElement, { childList: true, subtree: true
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('./sw.js?v=56')
+      .register('./sw.js?v=57')
       .then((reg) => {
         reg.update().catch(() => {});
       })

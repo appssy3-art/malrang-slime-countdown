@@ -1752,7 +1752,7 @@ body.ar-active .quote-panel {
 
 
 /* ==========================================
-   V55: Sleek 2030 Daily Tarot Modal
+   V57: Mystical Gold-Foil Velvet Tarot Card
 ========================================== */
 .tarot-subtitle {
   font-size: 0.8rem;
@@ -1770,23 +1770,31 @@ body.ar-active .quote-panel {
 
 .tarot-card-back {
   aspect-ratio: 2 / 3;
-  background: linear-gradient(155deg, #2B3452 0%, #1B2238 100%);
-  border: 2px solid #C9B07A;
+  background: radial-gradient(circle at 50% 35%, #231D42 0%, #141129 65%, #0C0A1B 100%);
+  border: 1.5px solid #D4B475;
   border-radius: 16px;
+  padding: 7px;
+  cursor: pointer;
+  color: #EBD29A;
+  box-shadow: 0 10px 24px rgba(15, 12, 34, 0.3);
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
+}
+
+.tarot-back-inner {
+  width: 100%;
+  height: 100%;
+  border: 1px solid rgba(212, 180, 117, 0.45);
+  border-radius: 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-  color: #F3E3B8;
-  box-shadow: 0 8px 20px rgba(27, 34, 56, 0.22), inset 0 0 0 4px rgba(201, 176, 122, 0.22);
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+  justify-content: space-between;
+  padding: 10px 4px;
 }
 
 .tarot-card-back:hover {
-  transform: translateY(-5px) scale(1.03);
-  box-shadow: 0 14px 26px rgba(27, 34, 56, 0.3), inset 0 0 0 4px rgba(243, 227, 184, 0.45);
+  transform: translateY(-6px) scale(1.03);
+  box-shadow: 0 16px 30px rgba(20, 16, 46, 0.4), 0 0 18px rgba(212, 180, 117, 0.28);
 }
 
 .tarot-card-back:active {
@@ -1794,68 +1802,134 @@ body.ar-active .quote-panel {
 }
 
 .tarot-numeral {
-  font-family: 'Plus Jakarta Sans', serif;
-  font-size: 1.1rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  font-family: 'Plus Jakarta Sans', Georgia, serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #EBD29A;
 }
 
-.tarot-star-mark {
-  font-size: 1.5rem;
-  color: #FDE047;
+.tarot-back-svg {
+  width: 44px;
+  height: 44px;
+  color: #EBD29A;
+  opacity: 0.92;
+}
+
+.tarot-back-dot {
+  font-size: 0.7rem;
+  color: rgba(235, 210, 154, 0.7);
 }
 
 .tarot-reveal-card {
-  background: linear-gradient(155deg, #232B45 0%, #181E32 100%);
-  border: 1.5px solid #C9B07A;
+  background: radial-gradient(circle at 50% 25%, #261E47 0%, #14112B 60%, #0D0B1C 100%);
+  border: 1.5px solid #D4B475;
   border-radius: 20px;
-  padding: 18px 16px;
+  padding: 9px;
   color: #F8FAFC;
-  text-align: center;
+  box-shadow: 0 14px 34px rgba(13, 11, 28, 0.35), 0 0 24px rgba(212, 180, 117, 0.12);
+}
+
+.tarot-foil-frame {
+  position: relative;
+  border: 1px solid rgba(212, 180, 117, 0.45);
+  border-radius: 13px;
+  padding: 18px 16px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  text-align: center;
   gap: 8px;
-  box-shadow: 0 12px 28px rgba(24, 30, 50, 0.22);
 }
+
+.foil-corner {
+  position: absolute;
+  font-size: 0.65rem;
+  color: rgba(235, 210, 154, 0.75);
+  line-height: 1;
+}
+.foil-corner.tl { top: 6px; left: 7px; }
+.foil-corner.tr { top: 6px; right: 7px; }
+.foil-corner.bl { bottom: 6px; left: 7px; }
+.foil-corner.br { bottom: 6px; right: 7px; }
 
 .tarot-reveal-top {
   width: 100%;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.72rem;
-  color: #E8D5A7;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  color: #E5C88B;
   font-weight: 700;
+  padding: 0 10px;
 }
 
-.tarot-reveal-icon {
-  font-size: 2.5rem;
-  margin: 2px 0;
+.tarot-emblem-wrap {
+  width: 78px;
+  height: 78px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(212, 180, 117, 0.22) 0%, rgba(212, 180, 117, 0.02) 70%);
+  border: 1px solid rgba(212, 180, 117, 0.35);
+  color: #F4DCA7;
+  margin: 4px 0 2px;
+}
+
+.tarot-emblem-wrap svg {
+  width: 46px;
+  height: 46px;
+  filter: drop-shadow(0 0 8px rgba(244, 220, 167, 0.35));
 }
 
 .tarot-reveal-title {
-  font-size: 1.05rem;
+  font-family: 'Plus Jakarta Sans', Georgia, serif;
+  font-size: 0.96rem;
   font-weight: 800;
-  color: #FFFFFF;
+  letter-spacing: 0.08em;
+  color: #F8E8C4;
+}
+
+.tarot-divider {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0;
+}
+
+.tarot-divider span {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(212, 180, 117, 0.5), transparent);
+}
+
+.tarot-divider i {
+  font-style: normal;
+  font-size: 0.72rem;
+  color: #D4B475;
 }
 
 .tarot-reveal-text {
-  font-size: 0.82rem;
-  line-height: 1.5;
-  color: #E2E8F0;
+  font-size: 0.81rem;
+  line-height: 1.58;
+  color: #E5E7EB;
   word-break: keep-all;
 }
 
 .tarot-reveal-advice {
   width: 100%;
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  padding: 8px 12px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: #FDE68A;
-  margin-top: 4px;
+  background: rgba(212, 180, 117, 0.10);
+  border: 1px solid rgba(212, 180, 117, 0.25);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #F3DBA4;
+  margin-top: 2px;
+  word-break: keep-all;
 }
 
 .btn-lucky-color-apply {

@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=56" />
+  <link rel="stylesheet" href="./styles.css?v=57" />
 </head>
 <body>
   <!-- Smartphone Camera AR Video Background Layer -->
@@ -220,36 +220,64 @@
         <button type="button" class="btn-close" id="btn-close-tarot" aria-label="닫기">✕</button>
       </div>
 
-      <!-- Step 1: Pick 1 of 3 Minimal Tarot Cards -->
+      <!-- Step 1: Pick 1 of 3 Mystical Tarot Cards -->
       <div class="modal-body" id="tarot-pick-view">
-        <p class="tarot-subtitle">마음이 끌리는 카드 1장을 가볍게 눌러보세요.</p>
+        <p class="tarot-subtitle">오늘의 기운을 담아, 끌리는 카드 한 장을 선택해 주세요.</p>
         <div class="tarot-cards-row">
           <button type="button" class="tarot-card-back" data-slot="0">
-            <span class="tarot-numeral">Ⅰ</span>
-            <span class="tarot-star-mark">✦</span>
+            <div class="tarot-back-inner">
+              <span class="tarot-numeral">I</span>
+              <svg class="tarot-back-svg" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.3">
+                <circle cx="24" cy="24" r="14" stroke-dasharray="2 3"/>
+                <path d="M24 6 L26.5 21.5 L42 24 L26.5 26.5 L24 42 L21.5 26.5 L6 24 L21.5 21.5 Z"/>
+              </svg>
+              <span class="tarot-back-dot">✦</span>
+            </div>
           </button>
           <button type="button" class="tarot-card-back" data-slot="1">
-            <span class="tarot-numeral">Ⅱ</span>
-            <span class="tarot-star-mark">✦</span>
+            <div class="tarot-back-inner">
+              <span class="tarot-numeral">II</span>
+              <svg class="tarot-back-svg" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.3">
+                <circle cx="24" cy="24" r="14" stroke-dasharray="2 3"/>
+                <path d="M24 6 L26.5 21.5 L42 24 L26.5 26.5 L24 42 L21.5 26.5 L6 24 L21.5 21.5 Z"/>
+              </svg>
+              <span class="tarot-back-dot">✦</span>
+            </div>
           </button>
           <button type="button" class="tarot-card-back" data-slot="2">
-            <span class="tarot-numeral">Ⅲ</span>
-            <span class="tarot-star-mark">✦</span>
+            <div class="tarot-back-inner">
+              <span class="tarot-numeral">III</span>
+              <svg class="tarot-back-svg" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.3">
+                <circle cx="24" cy="24" r="14" stroke-dasharray="2 3"/>
+                <path d="M24 6 L26.5 21.5 L42 24 L26.5 26.5 L24 42 L21.5 26.5 L6 24 L21.5 21.5 Z"/>
+              </svg>
+              <span class="tarot-back-dot">✦</span>
+            </div>
           </button>
         </div>
       </div>
 
-      <!-- Step 2: Revealed Daily Fortune -->
+      <!-- Step 2: Revealed Daily Fortune (Gold-Foil Velvet Tarot Frame) -->
       <div class="modal-body hidden" id="tarot-result-view">
         <div class="tarot-reveal-card">
-          <div class="tarot-reveal-top">
-            <span class="tarot-reveal-numeral" id="tarot-reveal-numeral">ⅩⅦ</span>
-            <span class="tarot-reveal-keyword" id="tarot-reveal-keyword">뜻밖의 행운</span>
+          <div class="tarot-foil-frame">
+            <span class="foil-corner tl">✦</span>
+            <span class="foil-corner tr">✦</span>
+            <span class="foil-corner bl">✦</span>
+            <span class="foil-corner br">✦</span>
+
+            <div class="tarot-reveal-top">
+              <span class="tarot-reveal-numeral" id="tarot-reveal-numeral">XVII</span>
+              <span class="tarot-reveal-keyword" id="tarot-reveal-keyword">뜻밖의 행운 · 영감</span>
+            </div>
+
+            <div class="tarot-emblem-wrap" id="tarot-emblem-wrap"></div>
+
+            <h3 class="tarot-reveal-title" id="tarot-reveal-title">THE STAR · 별</h3>
+            <div class="tarot-divider"><span></span><i>✧</i><span></span></div>
+            <p class="tarot-reveal-text" id="tarot-reveal-text"></p>
+            <div class="tarot-reveal-advice" id="tarot-reveal-advice"></div>
           </div>
-          <div class="tarot-reveal-icon" id="tarot-reveal-icon">🌟</div>
-          <h3 class="tarot-reveal-title" id="tarot-reveal-title">별 (The Star)</h3>
-          <p class="tarot-reveal-text" id="tarot-reveal-text"></p>
-          <div class="tarot-reveal-advice" id="tarot-reveal-advice"></div>
         </div>
 
         <button type="button" class="btn-lucky-color-apply" id="btn-apply-lucky-color">
@@ -421,6 +449,6 @@
       }
     }
   </script>
-  <script type="module" src="./app.js?v=56"></script>
+  <script type="module" src="./app.js?v=57"></script>
 </body>
 </html>
