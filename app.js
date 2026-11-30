@@ -1776,9 +1776,6 @@ function animate(now) {
       const dot = pt.v.dot(normal);
       if (dot > 0) {
         pt.v.addScaledVector(normal, -1.35 * dot);
-        if (dot > 0.85 && Math.random() < 0.28) {
-          asmrAudio.playPartClink();
-        }
       }
     }
 
@@ -2481,7 +2478,7 @@ badgeObserver.observe(document.documentElement, { childList: true, subtree: true
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('./sw.js?v=49')
+      .register('./sw.js?v=50')
       .then((reg) => {
         reg.update().catch(() => {});
       })

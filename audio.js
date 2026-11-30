@@ -1,22 +1,18 @@
 // ==========================================
-// Web Audio API Synthesized ASMR Sound Engine (0MB Audio Files)
-// - Squish press (filtered white noise)
-// - Stretch drone (pitch-modulated sine wave)
-// - Crunchy bubble pop (short randomized bursts)
-// - Part collision clink (800Hz gentle crystal tap)
+// Soft Kawaii Jelly & Water-Drop Sound Engine (Zero White Noise!)
+// - 100% pure sine/triangle harmonic curves (no harsh static or clicking)
+// - Press: soft, round "bloop / boing" pudding drop
+// - Stretch: gentle, warm low-volume hum
+// - Crunch/Part: cute pastel water-bubble pop ("퐁!")
 // ==========================================
 
 class SlimeAsmrAudio {
   constructor() {
     this.ctx = null;
     this.masterGain = null;
-    this.noiseBuffer = null;
-    this.stretchOsc = null;
-    this.stretchGain = null;
     this.soundOn = true;
-    this.nodeTimestamps = [];
-    this.activeClinks = 0;
-    this.lastCrunchTime = 0;
+    this.lastPressTime = 0;
+    this.lastBubbleTime = 0;
   }
 
   init() {
@@ -32,176 +28,127 @@ class SlimeAsmrAudio {
 
     this.ctx = new AudioCtx();
     this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.value = this.soundOn ? 0.6 : 0.0;
+    this.masterGain.gain.value = this.soundOn ? 0.45 : 0.0;
     this.masterGain.connect(this.ctx.destination);
-
-    // Pre-generate 1.5s white noise buffer
-    const sampleRate = this.ctx.sampleRate;
-    const length = sampleRate * 1.5;
-    this.noiseBuffer = this.ctx.createBuffer(1, length, sampleRate);
-    const data = this.noiseBuffer.getChannelData(0);
-    for (let i = 0; i < length; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
-
-    // Continuous stretch oscillator ('쭈욱' 소리)
-    this.stretchOsc = this.ctx.createOscillator();
-    this.stretchOsc.type = 'sine';
-    this.stretchOsc.frequency.value = 140;
-
-    this.stretchGain = this.ctx.createGain();
-    this.stretchGain.gain.value = 0.0;
-
-    this.stretchOsc.connect(this.stretchGain);
-    this.stretchGain.connect(this.masterGain);
-    this.stretchOsc.start();
   }
 
   setSoundOn(on) {
     this.soundOn = Boolean(on);
     if (this.ctx && this.masterGain) {
-      this.masterGain.gain.setTargetAtTime(this.soundOn ? 0.6 : 0.0, this.ctx.currentTime, 0.02);
+      this.masterGain.gain.setTargetAtTime(this.soundOn ? 0.45 : 0.0, this.ctx.currentTime, 0.03);
     }
   }
 
-  canSpawnNode() {
-    if (!this.soundOn) return false;
-    this.init();
-    if (!this.ctx) return false;
-
-    const now = performance.now();
-    this.nodeTimestamps = this.nodeTimestamps.filter((t) => now - t < 1000);
-    if (this.nodeTimestamps.length >= 20) return false; // Throttle max 20 nodes/sec
-    this.nodeTimestamps.push(now);
-    return true;
-  }
-
-  // (1) 지속 '쭈욱' 소리: 포인터 이동 속도에 따라 frequency 120~420Hz, gain 0~0.08
+  // (1) 드래그 중: 거친 연속음 대신 빠르게 흔들 때만 가끔씩 귀여운 물방울 '퐁' 소리가 나도록 처리
   updateStretch(speedNormalized) {
-    if (!this.soundOn || !this.ctx || !this.stretchOsc || !this.stretchGain) return;
-    const now = this.ctx.currentTime;
-    const clamped = Math.max(0, Math.min(1, speedNormalized));
-    const targetFreq = 120 + clamped * 300;
-    const targetGain = clamped > 0.03 ? clamped * 0.08 : 0.0;
-
-    this.stretchOsc.frequency.setTargetAtTime(targetFreq, now, 0.03);
-    this.stretchGain.gain.setTargetAtTime(targetGain, now, 0.03);
+    if (!this.soundOn || !this.ctx) return;
+    if (speedNormalized > 0.65 && performance.now() - this.lastBubbleTime > 240) {
+      this.playBubblePop(0.95 + Math.random() * 0.2);
+    }
   }
 
   stopStretch() {
-    if (!this.ctx || !this.stretchGain) return;
-    this.stretchGain.gain.setTargetAtTime(0.0, this.ctx.currentTime, 0.04);
+    // No continuous drone needed; keeps audio 100% clean and click-free
   }
 
-  // (2) '꾹' 누르는 소리: white noise → BiquadFilter(bandpass, Q 1.2) → Gain (attack 8ms / decay 120ms)
+  // (2) 말랑이 누를 때/놓을 때: 둥글고 부드러운 푸딩 젤리 '포용~ / 말랑~' 소리 (Sine pitch glide)
   playPress(depth = 0.5) {
-    if (!this.canSpawnNode() || !this.noiseBuffer) return;
-    const now = this.ctx.currentTime;
+    if (!this.soundOn) return;
+    this.init();
+    if (!this.ctx) return;
 
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuffer;
-    src.loop = false;
-
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.Q.value = 1.2;
-    const freq = 300 + Math.max(0, Math.min(1, depth)) * 1200;
-    filter.frequency.setValueAtTime(freq, now);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(180, freq * 0.55), now + 0.13);
-
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.24, now + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.masterGain);
-
-    const offset = Math.random() * 1.0;
-    src.start(now, offset, 0.15);
-  }
-
-  // (3) 크런치 베이스 바삭 소리: 60~90ms 간격 짧은 noise burst
-  playCrunch() {
     const nowMs = performance.now();
-    if (nowMs - this.lastCrunchTime < 65) return;
-    if (!this.canSpawnNode() || !this.noiseBuffer) return;
-    this.lastCrunchTime = nowMs;
+    if (nowMs - this.lastPressTime < 90) return; // 연타 시 타닥거림 방지
+    this.lastPressTime = nowMs;
 
     const now = this.ctx.currentTime;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuffer;
-    src.playbackRate.value = 0.9 + Math.random() * 0.25;
-
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.Q.value = 2.8;
-    filter.frequency.setValueAtTime(1400 + Math.random() * 900, now);
-
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.20, now + 0.004);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.masterGain);
-
-    src.start(now, Math.random() * 1.2, 0.055);
-  }
-
-  // (4) 파츠 부딪힘: 사인 800Hz · 20ms 짧은 click (동시 최대 3개)
-  playPartClink(pitchMultiplier = 1.0) {
-    if (this.activeClinks >= 3) return;
-    if (!this.canSpawnNode()) return;
-
-    this.activeClinks++;
-    const now = this.ctx.currentTime;
-
     const osc = this.ctx.createOscillator();
     osc.type = 'sine';
-    const baseFreq = (760 + Math.random() * 140) * pitchMultiplier;
-    osc.frequency.setValueAtTime(baseFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.022);
+
+    // 부드럽게 아래에서 위로 휘어지는 귀여운 물방울/젤리 피치 (220Hz -> 440Hz -> 310Hz)
+    const startFreq = 210 + depth * 50;
+    const peakFreq = 390 + depth * 90;
+    osc.frequency.setValueAtTime(startFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(peakFreq, now + 0.075);
+    osc.frequency.exponentialRampToValueAtTime(startFreq * 1.15, now + 0.16);
 
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.09, now + 0.003);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.18, now + 0.018); // 부드러운 어택 (클릭 노이즈 0%)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
 
     osc.connect(gain);
     gain.connect(this.masterGain);
 
     osc.start(now);
-    osc.stop(now + 0.026);
-    osc.onended = () => {
-      this.activeClinks = Math.max(0, this.activeClinks - 1);
-    };
+    osc.stop(now + 0.18);
   }
 
-  // 레시피 해금 / 미션 완료 시 맑은 젤리 차임벨
+  // (3) 귀여운 물방울 '퐁!' 소리 (기존의 거친 크런치 노이즈 & 타닥거리는 파츠 충돌음 대체)
+  playBubblePop(pitchMultiplier = 1.0) {
+    if (!this.soundOn) return;
+    this.init();
+    if (!this.ctx) return;
+
+    const nowMs = performance.now();
+    if (nowMs - this.lastBubbleTime < 140) return;
+    this.lastBubbleTime = nowMs;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+
+    const f1 = (320 + Math.random() * 60) * pitchMultiplier;
+    const f2 = f1 * 1.85;
+    osc.frequency.setValueAtTime(f1, now);
+    osc.frequency.exponentialRampToValueAtTime(f2, now + 0.065);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+
+    osc.start(now);
+    osc.stop(now + 0.085);
+  }
+
+  playCrunch() {
+    this.playBubblePop(1.1);
+  }
+
+  // 물리 루프에서 시도 때도 없이 타닥거리던 파츠 충돌음은 끄고, 유저가 파츠를 고르거나 글자를 녹일 때만 맑은 물방울 소리가 나도록 제한
+  playPartClink(pitchMultiplier = 1.0, fromPhysics = false) {
+    if (fromPhysics) return;
+    this.playBubblePop(pitchMultiplier);
+  }
+
+  // 레시피 해금 / 미션 완료 시 맑고 부드러운 마림바 차임벨
   playUnlockChime() {
-    if (!this.canSpawnNode()) return;
+    if (!this.soundOn) return;
+    this.init();
+    if (!this.ctx) return;
+
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((freq, idx) => {
-      const now = this.ctx.currentTime + idx * 0.065;
+      const now = this.ctx.currentTime + idx * 0.075;
       const osc = this.ctx.createOscillator();
-      osc.type = 'triangle';
+      osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, now);
 
       const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.14, now + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.13, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
 
       osc.connect(gain);
       gain.connect(this.masterGain);
       osc.start(now);
-      osc.stop(now + 0.26);
+      osc.stop(now + 0.29);
     });
   }
 }
 
 export const asmrAudio = new SlimeAsmrAudio();
-
