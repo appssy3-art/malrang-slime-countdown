@@ -757,34 +757,7 @@ function rebuildInnerParts(partTypes = [], baseType = 'clear') {
     innerPartsGroup.remove(innerPartsGroup.children[0]);
   }
   activePartPhysics = [];
-
-  const list = partTypes.length > 0 ? partTypes : ['star', 'heart', 'pearl'];
-  // Crunchy base multiplies part density for rich crunchy visual
-  const multiplier = baseType === 'crunchy' ? 4 : 2;
-  const expanded = [];
-  for (let m = 0; m < multiplier; m++) {
-    expanded.push(...list);
-  }
-
-  expanded.slice(0, 16).forEach((type, idx) => {
-    const mesh = getPartMesh(type);
-    const angle = (idx / expanded.length) * Math.PI * 2;
-    const r = 0.22 + (idx % 3) * 0.16;
-    const p = new THREE.Vector3(
-      Math.cos(angle) * r,
-      (Math.random() - 0.5) * 0.45,
-      Math.sin(angle) * r * 0.65 - 0.1
-    );
-    const v = new THREE.Vector3(
-      (Math.random() - 0.5) * 0.8,
-      (Math.random() - 0.5) * 0.8,
-      (Math.random() - 0.5) * 0.8
-    );
-    mesh.position.copy(p);
-    mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-    innerPartsGroup.add(mesh);
-    activePartPhysics.push({ mesh, p, v, type });
-  });
+  // Keep slime's interior 100% clean, pure, and crystal-clear (no clumped inner lumps)
 }
 
 function applySlimeAppearance(baseId, colorHex, partsList) {
@@ -2478,7 +2451,7 @@ badgeObserver.observe(document.documentElement, { childList: true, subtree: true
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('./sw.js?v=51')
+      .register('./sw.js?v=52')
       .then((reg) => {
         reg.update().catch(() => {});
       })
