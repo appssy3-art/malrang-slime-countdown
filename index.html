@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=57" />
+  <link rel="stylesheet" href="./styles.css?v=58" />
 </head>
 <body>
   <!-- Smartphone Camera AR Video Background Layer -->
@@ -36,15 +36,8 @@
       <div class="dday-header-top">
         <span class="dday-sub-label" id="target-label">2026 연말까지</span>
         <div class="dday-header-actions">
-          <button type="button" class="btn-sound-toggle" id="btn-sound-toggle" aria-label="ASMR 소리 켜기/끄기" title="소리 ON/OFF">
-            <span id="sound-icon">🔊</span>
-          </button>
-          <button type="button" class="btn-ar-toggle" id="btn-ar-toggle" aria-label="카메라 AR 모드" title="내 책상 위 카메라 AR 모드">
-            <span>📷 AR</span>
-          </button>
-          <button type="button" class="btn-install-app" id="btn-install-app" aria-label="앱 다운로드 / Install App" title="폰에 앱 설치 / 다운로드">
+          <button type="button" class="btn-install-app" id="btn-install-app" aria-label="앱 설치" title="폰에 앱 설치 / 다운로드">
             <span class="install-icon">📲</span>
-            <span id="text-install-app">앱 설치</span>
           </button>
           <button type="button" class="btn-lang-toggle" id="btn-lang-toggle" aria-label="언어 변경 / Switch Language" title="한국어 / English">
             <span class="lang-globe">🌐</span>
@@ -55,7 +48,7 @@
               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
             </svg>
-            <span id="text-edit-dday">디데이 변경</span>
+            <span id="text-edit-dday">디데이</span>
           </button>
         </div>
       </div>
@@ -83,14 +76,26 @@
       <!-- Stage Top Quick Bar: Detox, Mood Color & Daily Tarot -->
       <div class="stage-top-tools">
         <button type="button" class="stage-pill-btn detox-btn" id="btn-open-detox" title="오늘의 스트레스·속마음을 적고 말랑이를 문질러 날려보세요">
-          <span>🫧 속마음 털어놓기</span>
+          <span>🫧 속마음</span>
         </button>
         <button type="button" class="stage-pill-btn craft-btn" id="btn-open-customize" title="말랑이 무드 컬러·질감 변경">
-          <span>🎨 무드 컬러</span>
+          <span>🎨 컬러</span>
         </button>
         <button type="button" class="stage-pill-btn tarot-btn" id="btn-open-tarot" title="오늘의 타로 한 줄 운세 뽑기">
-          <span>🔮 오늘의 운세</span>
+          <span>🔮 운세</span>
         </button>
+        <button type="button" class="stage-pill-btn sound-pill-btn" id="btn-sound-toggle" aria-label="소리 켜기/끄기" title="소리 ON/OFF">
+          <span id="sound-icon">🔊</span>
+        </button>
+        <button type="button" class="stage-pill-btn ar-pill-btn" id="btn-ar-toggle" aria-label="카메라 AR 모드" title="카메라 AR 모드">
+          <span>📷 AR</span>
+        </button>
+      </div>
+
+      <!-- Fullscreen AR Floating Controls (Only visible when AR is active) -->
+      <div class="ar-floating-bar" id="ar-floating-bar">
+        <button type="button" class="ar-float-btn ar-snap-btn" id="btn-ar-snap">📸 인증샷 저장</button>
+        <button type="button" class="ar-float-btn ar-exit-btn" id="btn-ar-exit">✕ AR 종료</button>
       </div>
 
       <!-- Floating Speech Bubble -->
@@ -449,6 +454,6 @@
       }
     }
   </script>
-  <script type="module" src="./app.js?v=57"></script>
+  <script type="module" src="./app.js?v=58"></script>
 </body>
 </html>

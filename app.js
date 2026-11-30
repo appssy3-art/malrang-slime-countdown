@@ -2005,6 +2005,8 @@ if (btnOkDetoxDone) {
 // 10. Phase 4: Glasses-Free Smartphone Camera AR Mode
 // ==========================================
 const btnArToggle = document.getElementById('btn-ar-toggle');
+const btnArExit = document.getElementById('btn-ar-exit');
+const btnArSnap = document.getElementById('btn-ar-snap');
 const arVideo = document.getElementById('ar-camera-video');
 let isArModeActive = false;
 let arMediaStream = null;
@@ -2024,6 +2026,7 @@ async function stopArCamera() {
     btnArToggle.innerHTML = '<span>📷 AR</span>';
   }
   ambientLight.intensity = 1.2;
+  setTimeout(handleResize, 50);
 }
 
 async function startArCamera() {
@@ -2048,10 +2051,11 @@ async function startArCamera() {
     document.body.classList.add('ar-active');
     if (btnArToggle) {
       btnArToggle.classList.add('active');
-      btnArToggle.innerHTML = '<span>✕ AR종료</span>';
+      btnArToggle.innerHTML = '<span>✕ AR</span>';
     }
     ambientLight.intensity = 1.55; // Boost indoor visibility in AR
-    showToast('📷 AR 모드 켜짐! 내 책상이나 손바닥 위에 말랑이를 올려보세요');
+    setTimeout(handleResize, 50);
+    showToast('📷 풀스크린 AR 켜짐! 손바닥 위에 말랑이를 올려보세요');
     setSpeech('우와! 여기가 네 방이야? 내 몸을 꾹꾹 눌러봐~ 탱글!');
   } catch {
     stopArCamera();
@@ -2067,6 +2071,60 @@ if (btnArToggle) {
     } else {
       startArCamera();
     }
+  });
+}
+
+if (btnArExit) {
+  btnArExit.addEventListener('click', () => {
+    stopArCamera();
+    showToast('AR 모드를 종료했어요.');
+  });
+}
+
+if (btnArSnap) {
+  btnArSnap.addEventListener('click', () => {
+    if (!arVideo || !isArModeActive) return;
+    renderer.render(scene, camera);
+
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const snap = document.createElement('canvas');
+    snap.width = w * 2;
+    snap.height = h * 2;
+    const ctx = snap.getContext('2d');
+
+    // Draw camera video feed covering canvas
+    const vw = arVideo.videoWidth || w;
+    const vh = arVideo.videoHeight || h;
+    const scale = Math.max(snap.width / vw, snap.height / vh);
+    const dw = vw * scale;
+    const dh = vh * scale;
+    ctx.drawImage(arVideo, (snap.width - dw) / 2, (snap.height - dh) / 2, dw, dh);
+
+    // Composite WebGL slime on top
+    ctx.drawImage(canvas, 0, 0, snap.width, snap.height);
+
+    snap.toBlob(async (blob) => {
+      if (!blob) return;
+      const file = new File([blob], `mallang-ar-${getTodayStr()}.png`, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: '말랑이 AR 인증샷' });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `mallang-ar-${getTodayStr()}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      showToast('📸 AR 인증샷이 저장되었어요!');
+    }, 'image/png');
   });
 }
 
@@ -2132,7 +2190,7 @@ badgeObserver.observe(document.documentElement, { childList: true, subtree: true
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('./sw.js?v=57')
+      .register('./sw.js?v=58')
       .then((reg) => {
         reg.update().catch(() => {});
       })

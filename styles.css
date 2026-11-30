@@ -154,36 +154,44 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
 }
 
 .dday-sub-label {
-  font-size: 0.82rem;
+  font-size: 0.80rem;
   font-weight: 700;
   color: var(--ink-secondary);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .dday-header-actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  flex-shrink: 0;
 }
 
 .btn-lang-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   background: var(--card-subtle);
   border: 1px solid var(--border-light);
   color: var(--ink-secondary);
   font-family: inherit;
   font-size: 0.72rem;
   font-weight: 700;
-  padding: 3px 9px;
+  padding: 4px 8px;
   border-radius: var(--radius-full);
   cursor: pointer;
   transition: all 0.15s ease;
   user-select: none;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .btn-lang-toggle:hover {
@@ -209,17 +217,19 @@ body {
 .btn-dday-edit {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   background: var(--card-subtle);
   border: 1px solid var(--border-light);
   color: var(--ink-secondary);
   font-family: inherit;
   font-size: 0.72rem;
   font-weight: 700;
-  padding: 3px 9px;
+  padding: 4px 9px;
   border-radius: var(--radius-full);
   cursor: pointer;
   transition: all 0.15s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .btn-dday-edit:hover {
@@ -942,7 +952,7 @@ iframe[title*="Powered by"] {
   display: none !important;
 }
 
-/* Camera AR Video Layer */
+/* Camera AR Video Layer (Hide native mobile browser play icon overlays) */
 .ar-camera-video {
   position: fixed;
   inset: 0;
@@ -954,9 +964,18 @@ iframe[title*="Powered by"] {
   pointer-events: none;
 }
 
+.ar-camera-video::-webkit-media-controls,
+.ar-camera-video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  -webkit-appearance: none;
+  opacity: 0 !important;
+}
+
+/* Fullscreen AR Mode: hide top/bottom cards so real camera + slime take 100% screen */
 body.ar-active {
   background: transparent !important;
   background-image: none !important;
+  padding: 0 !important;
 }
 
 body.ar-active .ar-camera-video {
@@ -964,24 +983,71 @@ body.ar-active .ar-camera-video {
 }
 
 body.ar-active .app-layout {
-  position: relative;
+  position: fixed;
+  inset: 0;
+  max-width: 100vw !important;
+  width: 100vw;
+  height: 100dvh;
   z-index: 2;
-}
-
-body.ar-active .stage-panel {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(255, 255, 255, 0.35) !important;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18) !important;
-}
-
-body.ar-active .stage-backdrop {
-  opacity: 0.15;
+  padding: 0;
+  gap: 0;
 }
 
 body.ar-active .dday-hero-card,
-body.ar-active .quote-panel {
-  background: rgba(255, 255, 255, 0.85) !important;
-  backdrop-filter: blur(12px);
+body.ar-active .quote-panel,
+body.ar-active .stage-top-tools,
+body.ar-active .stage-backdrop {
+  display: none !important;
+}
+
+body.ar-active .stage-panel {
+  flex: 1 1 100%;
+  width: 100vw;
+  height: 100dvh !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.ar-floating-bar {
+  display: none;
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  gap: 8px;
+}
+
+body.ar-active .ar-floating-bar {
+  display: flex;
+}
+
+.ar-float-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 8px 15px;
+  border-radius: 9999px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(10px);
+}
+
+.ar-snap-btn {
+  background: rgba(255, 255, 255, 0.94);
+  color: #1F2927;
+}
+
+.ar-exit-btn {
+  background: rgba(255, 84, 130, 0.94);
+  color: #FFFFFF;
 }
 
 /* Header Action Buttons: Sound & AR & Install */
@@ -1024,12 +1090,12 @@ body.ar-active .quote-panel {
 .stage-top-tools {
   position: absolute;
   top: 10px;
-  left: 10px;
-  right: 10px;
+  left: 8px;
+  right: 8px;
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   z-index: 7;
   flex-wrap: nowrap;
 }
@@ -1037,20 +1103,21 @@ body.ar-active .quote-panel {
 .stage-pill-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   background: rgba(255, 255, 255, 0.92);
   border: 1.2px solid rgba(39, 44, 43, 0.11);
   color: var(--ink-primary);
   font-family: inherit;
-  font-size: 0.72rem;
+  font-size: 0.69rem;
   font-weight: 700;
-  padding: 5px 10px;
+  padding: 4.5px 8px;
   border-radius: var(--radius-full);
   cursor: pointer;
   backdrop-filter: blur(10px);
   box-shadow: 0 3px 10px rgba(39, 44, 43, 0.06);
   transition: all 0.15s ease;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .stage-pill-btn:hover {

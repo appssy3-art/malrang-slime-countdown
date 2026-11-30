@@ -1,5 +1,5 @@
 // Immediate cache cleaner & PWA Auto-Updater
-const CACHE_NAME = 'mallang-slime-v57';
+const CACHE_NAME = 'mallang-slime-v58';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
