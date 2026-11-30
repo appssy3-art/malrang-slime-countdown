@@ -3,24 +3,16 @@ import {
   getTodayStr,
   loadSave,
   updateSave,
-  makeComboKey,
-  checkAndConsumeDailyFortune,
-  getStreakCount
+  checkAndConsumeDailyFortune
 } from './save.js';
 import { asmrAudio } from './audio.js';
 import {
   SLIME_BASES,
   SLIME_COLORS,
-  SLIME_PARTS,
-  RECIPES,
-  getTodayOrder,
-  getTodayHintRecipe,
+  SLIME_HATS,
+  DETOX_REACTIONS,
   pickFortunePrescription
 } from './data.js';
-import {
-  renderSquareCardCanvas,
-  shareOrDownloadCardCanvas
-} from './card.js';
 
 // ==========================================
 // 0. Internationalization (i18n: Korean / English)
@@ -672,99 +664,116 @@ slimeBody.renderOrder = 2;
 slimeGroup.add(slimeBody);
 
 // ==========================================
-// Phase 1: 3D Inner Parts (Procedural Star, Heart, Marble, Pearl, Cube, Lemon, Clover, Crown)
-// Rolling inside slime with physics & collision clinks
+// 3D Head Accessories System (Unlocked via Jelly Capsules)
 // ==========================================
-const innerPartsGroup = new THREE.Group();
-slimeGroup.add(innerPartsGroup);
+const hatAnchor = new THREE.Group();
+hatAnchor.position.set(0, 0.96, 0.06);
+slimeGroup.add(hatAnchor);
 
-function buildPartGeometry(type) {
-  if (type === 'star') {
-    const shape = new THREE.Shape();
-    const outer = 0.14;
-    const inner = 0.068;
-    for (let i = 0; i < 10; i++) {
-      const r = i % 2 === 0 ? outer : inner;
-      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
-      const x = Math.cos(a) * r;
-      const y = Math.sin(a) * r;
-      if (i === 0) shape.moveTo(x, y);
-      else shape.lineTo(x, y);
+let activePartPhysics = []; // kept empty for clean crystal-clear slime body
+
+function buildHatMesh(hatId) {
+  const g = new THREE.Group();
+
+  if (hatId === 'sprout') {
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.35 });
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.24, 12), stemMat);
+    stem.position.y = 0.10;
+    const leafGeo = new THREE.SphereGeometry(0.11, 14, 10);
+    leafGeo.scale(1.3, 0.35, 0.75);
+    const leafL = new THREE.Mesh(leafGeo, stemMat);
+    leafL.position.set(-0.11, 0.23, 0);
+    leafL.rotation.z = 0.45;
+    const leafR = new THREE.Mesh(leafGeo, stemMat);
+    leafR.position.set(0.11, 0.23, 0);
+    leafR.rotation.z = -0.45;
+    g.add(stem, leafL, leafR);
+  } else if (hatId === 'ribbon') {
+    const ribMat = new THREE.MeshPhysicalMaterial({ color: 0xff5c93, roughness: 0.25, clearcoat: 0.8 });
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 12), ribMat);
+    const wingGeo = new THREE.ConeGeometry(0.14, 0.24, 14);
+    const wingL = new THREE.Mesh(wingGeo, ribMat);
+    wingL.rotation.z = -Math.PI / 2.2;
+    wingL.position.set(-0.14, 0.02, 0);
+    const wingR = new THREE.Mesh(wingGeo, ribMat);
+    wingR.rotation.z = Math.PI / 2.2;
+    wingR.position.set(0.14, 0.02, 0);
+    g.position.set(0.28, 0.02, 0.14);
+    g.rotation.z = -0.25;
+    g.add(knot, wingL, wingR);
+  } else if (hatId === 'sunglasses') {
+    const frameMat = new THREE.MeshPhysicalMaterial({ color: 0x18181b, roughness: 0.15, clearcoat: 1.0 });
+    const lensGeo = new THREE.BoxGeometry(0.32, 0.18, 0.06);
+    const lensL = new THREE.Mesh(lensGeo, frameMat);
+    lensL.position.set(-0.22, -0.78, 0.96);
+    const lensR = new THREE.Mesh(lensGeo, frameMat);
+    lensR.position.set(0.22, -0.78, 0.96);
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.05), frameMat);
+    bridge.position.set(0, -0.76, 0.96);
+    g.add(lensL, lensR, bridge);
+  } else if (hatId === 'crown') {
+    const goldMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.65, roughness: 0.2, clearcoat: 1.0 });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.20, 0.12, 16), goldMat);
+    base.position.y = 0.05;
+    g.add(base);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 8), goldMat);
+      tip.position.set(Math.cos(a) * 0.18, 0.17, Math.sin(a) * 0.18);
+      g.add(tip);
     }
-    shape.closePath();
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.045, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 2 });
-    geo.center();
-    return geo;
+  } else if (hatId === 'halo') {
+    const haloMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.85, roughness: 0.15 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.042, 14, 32), haloMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.22;
+    g.add(ring);
+  } else if (hatId === 'headphones') {
+    const bandMat = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, roughness: 0.25, clearcoat: 0.9 });
+    const padMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.05, 12, 32, Math.PI), bandMat);
+    arch.position.set(0, -0.62, 0.05);
+    const padL = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.10, 16), padMat);
+    padL.rotation.z = Math.PI / 2;
+    padL.position.set(-0.76, -0.65, 0.05);
+    const padR = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.10, 16), padMat);
+    padR.rotation.z = Math.PI / 2;
+    padR.position.set(0.76, -0.65, 0.05);
+    g.add(arch, padL, padR);
+  } else if (hatId === 'star_pin') {
+    const starMat = new THREE.MeshPhysicalMaterial({ color: 0xfde047, emissive: 0xfbbf24, emissiveIntensity: 0.35, clearcoat: 1.0 });
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), starMat);
+    star.scale.set(1.1, 1.1, 0.45);
+    star.position.set(-0.32, 0.02, 0.22);
+    star.rotation.z = 0.3;
+    g.add(star);
+  } else if (hatId === 'tophat') {
+    const hatMat = new THREE.MeshPhysicalMaterial({ color: 0x27272a, roughness: 0.35, clearcoat: 0.5 });
+    const bandMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 24), hatMat);
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.20, 0.30, 20), hatMat);
+    crown.position.y = 0.16;
+    const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.21, 0.06, 20), bandMat);
+    ribbon.position.y = 0.05;
+    g.add(brim, crown, ribbon);
   }
-  if (type === 'heart') {
-    const shape = new THREE.Shape();
-    shape.moveTo(0, -0.10);
-    shape.bezierCurveTo(0.12, -0.02, 0.16, 0.10, 0.07, 0.13);
-    shape.bezierCurveTo(0.02, 0.14, 0, 0.08, 0, 0.06);
-    shape.bezierCurveTo(0, 0.08, -0.02, 0.14, -0.07, 0.13);
-    shape.bezierCurveTo(-0.16, 0.10, -0.12, -0.02, 0, -0.10);
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.045, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 2 });
-    geo.center();
-    return geo;
-  }
-  if (type === 'cube') {
-    return new THREE.BoxGeometry(0.17, 0.17, 0.17);
-  }
-  if (type === 'lemon') {
-    return new THREE.CylinderGeometry(0.13, 0.13, 0.045, 16);
-  }
-  if (type === 'clover') {
-    return new THREE.TorusKnotGeometry(0.08, 0.032, 36, 8, 2, 3);
-  }
-  if (type === 'crown') {
-    return new THREE.OctahedronGeometry(0.135, 0);
-  }
-  if (type === 'marble') {
-    return new THREE.SphereGeometry(0.13, 20, 16);
-  }
-  // pearl default
-  return new THREE.SphereGeometry(0.11, 18, 14);
+
+  return g;
 }
 
-const partGeoCache = {};
-const partMatCache = {};
-
-function getPartMesh(type) {
-  if (!partGeoCache[type]) {
-    partGeoCache[type] = buildPartGeometry(type);
+function applyEquippedHat(hatId) {
+  while (hatAnchor.children.length > 0) {
+    hatAnchor.remove(hatAnchor.children[0]);
   }
-  if (!partMatCache[type]) {
-    const info = SLIME_PARTS.find((p) => p.id === type) || SLIME_PARTS[0];
-    const isMarble = type === 'marble';
-    partMatCache[type] = new THREE.MeshPhysicalMaterial({
-      color: info.color,
-      roughness: isMarble ? 0.05 : 0.22,
-      metalness: type === 'crown' ? 0.45 : 0.05,
-      clearcoat: 1.0,
-      transparent: isMarble,
-      opacity: isMarble ? 0.82 : 1.0
-    });
-  }
-  const mesh = new THREE.Mesh(partGeoCache[type], partMatCache[type]);
-  mesh.renderOrder = 1;
-  return mesh;
+  if (!hatId) return;
+  const mesh = buildHatMesh(hatId);
+  hatAnchor.add(mesh);
 }
 
-let activePartPhysics = [];
-
-function rebuildInnerParts(partTypes = [], baseType = 'clear') {
-  while (innerPartsGroup.children.length > 0) {
-    innerPartsGroup.remove(innerPartsGroup.children[0]);
-  }
-  activePartPhysics = [];
-  // Keep slime's interior 100% clean, pure, and crystal-clear (no clumped inner lumps)
-}
-
-function applySlimeAppearance(baseId, colorHex, partsList) {
+function applySlimeAppearance(baseId, colorHex) {
   const col = new THREE.Color(colorHex || '#3af0c6');
   const hsl = { h: 0, s: 0, l: 0 };
   col.getHSL(hsl);
-  // Boost saturation and deepen rim color so slime outline is ultra-crisp & vivid
   const vividCol = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.15), Math.max(0.38, hsl.l * 0.92));
   const deepRimCol = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.25), Math.max(0.22, hsl.l * 0.55));
 
@@ -784,12 +793,6 @@ function applySlimeAppearance(baseId, colorHex, partsList) {
     jellyMat.clearcoat = 0.35;
     jellyMat.sheen = 1.0;
     jellyMat.depthWrite = true;
-  } else if (baseId === 'crunchy') {
-    jellyMat.opacity = 0.86;
-    jellyMat.roughness = 0.25;
-    jellyMat.clearcoat = 0.95;
-    jellyMat.sheen = 0.6;
-    jellyMat.depthWrite = false;
   } else {
     // glossy
     jellyMat.opacity = 0.92;
@@ -799,7 +802,6 @@ function applySlimeAppearance(baseId, colorHex, partsList) {
     jellyMat.depthWrite = false;
   }
   jellyMat.needsUpdate = true;
-  rebuildInnerParts(partsList, baseId);
 }
 
 // Pure Chubby Mochi Slime (No protruding side stumps)
@@ -1284,7 +1286,42 @@ if (btnAuto) {
 // ==========================================
 let saveState = loadSave();
 asmrAudio.setSoundOn(saveState.soundOn);
-applySlimeAppearance(saveState.currentBase, saveState.currentColor, saveState.currentParts);
+applySlimeAppearance(saveState.currentBase, saveState.currentColor);
+applyEquippedHat(saveState.equippedHat);
+
+const capsuleGaugeBadge = document.getElementById('capsule-gauge-badge');
+const btnOpenCapsule = document.getElementById('btn-open-capsule');
+
+function syncCapsuleBadge() {
+  if (!capsuleGaugeBadge || !btnOpenCapsule) return;
+  if (saveState.capsulesReady > 0) {
+    capsuleGaugeBadge.textContent = `${saveState.capsulesReady}개!`;
+    btnOpenCapsule.classList.add('has-capsule');
+  } else {
+    capsuleGaugeBadge.textContent = `${Math.min(99, Math.round(saveState.squishGauge))}%`;
+    btnOpenCapsule.classList.remove('has-capsule');
+  }
+}
+syncCapsuleBadge();
+
+function addSquishEnergy(amount = 8) {
+  let gotNewCapsule = false;
+  saveState = updateSave((s) => {
+    s.squishGauge = (s.squishGauge || 0) + amount;
+    if (s.squishGauge >= 100) {
+      s.squishGauge -= 100;
+      s.capsulesReady = (s.capsulesReady || 0) + 1;
+      gotNewCapsule = true;
+    }
+    return s;
+  });
+  syncCapsuleBadge();
+  if (gotNewCapsule) {
+    asmrAudio.playUnlockChime();
+    spawnParticle('star');
+    showToast('🎁 말랑이 캡슐 게이지 100%! 상단 [🎁 캡슐]을 열어보세요!');
+  }
+}
 
 const soundIcon = document.getElementById('sound-icon');
 const btnSoundToggle = document.getElementById('btn-sound-toggle');
@@ -1361,10 +1398,7 @@ function triggerDetoxMeltNear(clientX, clientY) {
       showToast('속마음이 말랑이 속으로 사르르 스며들었어요 ✨');
       setSpeech('내가 나쁜 기분 다 꿀꺽 삼켰어! 이제 개운하지? 🫧');
       asmrAudio.playUnlockChime();
-      openCardResultModal({
-        mode: 'detox',
-        detoxText: currentDetoxRawText
-      });
+      openDetoxDoneModal(currentDetoxRawText);
       currentDetoxRawText = '';
     }, 850);
   }
@@ -1421,6 +1455,7 @@ canvas.addEventListener('pointerdown', (e) => {
     });
 
     triggerDetoxMeltNear(e.clientX, e.clientY);
+    addSquishEnergy(10);
     if (navigator.vibrate) navigator.vibrate(25);
   }
 });
@@ -1500,6 +1535,7 @@ function releaseSlime(e) {
     state.action = 'fall';
     state.vx = THREE.MathUtils.clamp(pointerVel.x, -7.5, 7.5);
     state.vy = THREE.MathUtils.clamp(pointerVel.y, -5, 8.5);
+    addSquishEnergy(12);
     if (moodStatus) moodStatus.textContent = '시원하게 날아가는 중!';
     if (navigator.vibrate) navigator.vibrate(30);
   }
@@ -1778,37 +1814,47 @@ function animate(now) {
 }
 
 // ==========================================
-// 7. Phase 1 & 2: Slime Craft Modal (Base, Color, Parts & Recipe Unlock)
+// 7. Slime Customize Modal (Color, Texture & 3D Hat Closet)
 // ==========================================
-const craftModal = document.getElementById('craft-modal');
-const btnOpenCraft = document.getElementById('btn-open-craft');
-const btnCloseCraftModal = document.getElementById('btn-close-craft-modal');
-const craftBaseList = document.getElementById('craft-base-list');
+const customizeModal = document.getElementById('customize-modal');
+const btnOpenCustomize = document.getElementById('btn-open-customize');
+const btnCloseCustomize = document.getElementById('btn-close-customize');
 const craftColorList = document.getElementById('craft-color-list');
-const craftPartsList = document.getElementById('craft-parts-list');
-const selectedPartsTray = document.getElementById('selected-parts-tray');
-const btnClearParts = document.getElementById('btn-clear-parts');
-const btnConfirmCraft = document.getElementById('btn-confirm-craft');
-const collectionProgressBadge = document.getElementById('collection-progress-badge');
+const craftBaseList = document.getElementById('craft-base-list');
+const hatClosetGrid = document.getElementById('hat-closet-grid');
+const hatCountLabel = document.getElementById('hat-count-label');
+const btnUnequipHat = document.getElementById('btn-unequip-hat');
 
-let draftBase = saveState.currentBase;
-let draftColor = saveState.currentColor;
-let draftParts = [...saveState.currentParts];
+function renderCustomizeModal() {
+  saveState = loadSave();
 
-function updateCollectionBadge() {
-  if (collectionProgressBadge) {
-    collectionProgressBadge.textContent = `${saveState.unlockedRecipes.length}/${RECIPES.length}`;
+  if (craftColorList) {
+    craftColorList.innerHTML = '';
+    SLIME_COLORS.forEach((c) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `color-swatch-btn ${saveState.currentColor.toLowerCase() === c.hex.toLowerCase() ? 'active' : ''}`;
+      btn.style.backgroundColor = c.hex;
+      btn.title = c.name;
+      btn.addEventListener('click', () => {
+        saveState = updateSave((s) => {
+          s.currentColor = c.hex;
+          return s;
+        });
+        applySlimeAppearance(saveState.currentBase, saveState.currentColor);
+        asmrAudio.playBubblePop(1.1);
+        renderCustomizeModal();
+      });
+      craftColorList.appendChild(btn);
+    });
   }
-}
-updateCollectionBadge();
 
-function renderCraftModalUI() {
   if (craftBaseList) {
     craftBaseList.innerHTML = '';
     SLIME_BASES.forEach((b) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `craft-base-btn ${draftBase === b.id ? 'active' : ''}`;
+      btn.className = `craft-base-btn ${saveState.currentBase === b.id ? 'active' : ''}`;
       btn.innerHTML = `
         <span class="craft-base-icon">${b.icon}</span>
         <div>
@@ -1817,337 +1863,174 @@ function renderCraftModalUI() {
         </div>
       `;
       btn.addEventListener('click', () => {
-        draftBase = b.id;
-        applySlimeAppearance(draftBase, draftColor, draftParts);
+        saveState = updateSave((s) => {
+          s.currentBase = b.id;
+          return s;
+        });
+        applySlimeAppearance(saveState.currentBase, saveState.currentColor);
         asmrAudio.playPress(0.6);
-        renderCraftModalUI();
+        renderCustomizeModal();
       });
       craftBaseList.appendChild(btn);
     });
   }
 
-  if (craftColorList) {
-    craftColorList.innerHTML = '';
-    SLIME_COLORS.forEach((c) => {
+  if (hatCountLabel) {
+    hatCountLabel.textContent = `${saveState.unlockedHats.length}/${SLIME_HATS.length}`;
+  }
+
+  if (hatClosetGrid) {
+    hatClosetGrid.innerHTML = '';
+    SLIME_HATS.forEach((hat) => {
+      const unlocked = saveState.unlockedHats.includes(hat.id);
+      const equipped = saveState.equippedHat === hat.id;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `color-swatch-btn ${draftColor.toLowerCase() === c.hex.toLowerCase() ? 'active' : ''}`;
-      btn.style.backgroundColor = c.hex;
-      btn.title = c.name;
-      btn.addEventListener('click', () => {
-        draftColor = c.hex;
-        applySlimeAppearance(draftBase, draftColor, draftParts);
-        asmrAudio.playPartClink(1.1);
-        renderCraftModalUI();
-      });
-      craftColorList.appendChild(btn);
-    });
-  }
-
-  if (selectedPartsTray) {
-    selectedPartsTray.innerHTML = '';
-    if (draftParts.length === 0) {
-      selectedPartsTray.innerHTML = `<span class="tray-empty-hint">아래 파츠를 눌러 최대 3개를 넣어주세요!</span>`;
-    } else {
-      draftParts.forEach((pId, idx) => {
-        const info = SLIME_PARTS.find((p) => p.id === pId) || SLIME_PARTS[0];
-        const chip = document.createElement('span');
-        chip.className = 'tray-slot';
-        chip.innerHTML = `${info.icon} ${info.name} ✕`;
-        chip.addEventListener('click', () => {
-          draftParts.splice(idx, 1);
-          applySlimeAppearance(draftBase, draftColor, draftParts);
-          renderCraftModalUI();
-        });
-        selectedPartsTray.appendChild(chip);
-      });
-    }
-  }
-
-  if (craftPartsList) {
-    craftPartsList.innerHTML = '';
-    SLIME_PARTS.forEach((p) => {
-      const isOwned = saveState.ownedParts.includes(p.id);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'part-pick-btn';
-      btn.disabled = !isOwned || draftParts.length >= 3;
-      btn.innerHTML = isOwned ? `${p.icon} ${p.name}` : `🔒 ${p.name} (미션보상)`;
-      btn.addEventListener('click', () => {
-        if (draftParts.length < 3) {
-          draftParts.push(p.id);
-          applySlimeAppearance(draftBase, draftColor, draftParts);
-          asmrAudio.playPartClink(1.2);
-          renderCraftModalUI();
-        }
-      });
-      craftPartsList.appendChild(btn);
-    });
-  }
-}
-
-if (btnOpenCraft) {
-  btnOpenCraft.addEventListener('click', () => {
-    draftBase = saveState.currentBase;
-    draftColor = saveState.currentColor;
-    draftParts = [...saveState.currentParts];
-    renderCraftModalUI();
-    craftModal.classList.add('show');
-  });
-}
-
-if (btnCloseCraftModal) {
-  btnCloseCraftModal.addEventListener('click', () => craftModal.classList.remove('show'));
-}
-
-if (btnClearParts) {
-  btnClearParts.addEventListener('click', () => {
-    draftParts = [];
-    applySlimeAppearance(draftBase, draftColor, draftParts);
-    renderCraftModalUI();
-  });
-}
-
-if (btnConfirmCraft) {
-  btnConfirmCraft.addEventListener('click', () => {
-    if (draftParts.length === 0) {
-      draftParts = ['star'];
-    }
-    const comboKey = makeComboKey(draftBase, draftColor, draftParts);
-    const matchedRecipe = RECIPES.find(
-      (r) => makeComboKey(r.base, r.color, r.parts) === comboKey
-    );
-
-    let isNewUnlock = false;
-    let isAlreadyKnown = false;
-
-    saveState = updateSave((s) => {
-      s.currentBase = draftBase;
-      s.currentColor = draftColor;
-      s.currentParts = [...draftParts];
-      if (!s.triedCombos.includes(comboKey)) {
-        s.triedCombos.push(comboKey);
-      }
-      if (matchedRecipe) {
-        if (s.unlockedRecipes.includes(matchedRecipe.id)) {
-          isAlreadyKnown = true;
-        } else {
-          s.unlockedRecipes.push(matchedRecipe.id);
-          isNewUnlock = true;
-        }
-      }
-      return s;
-    });
-
-    applySlimeAppearance(saveState.currentBase, saveState.currentColor, saveState.currentParts);
-    updateCollectionBadge();
-    craftModal.classList.remove('show');
-    applySquash(1.32);
-
-    if (isNewUnlock && matchedRecipe) {
-      asmrAudio.playUnlockChime();
-      spawnParticle('star');
-      spawnParticle('heart');
-      showToast(`🎉 새 레시피 발견! [${matchedRecipe.icon} ${matchedRecipe.name}]`);
-      setSpeech(`우와! 숨은 레시피 [${matchedRecipe.name}] 도감이 열렸어! ✨`);
-    } else if (isAlreadyKnown && matchedRecipe) {
-      asmrAudio.playPress(0.7);
-      showToast(`✨ 이미 아는 조합이에요: [${matchedRecipe.name}]`);
-      setSpeech(`[${matchedRecipe.name}] 변신 완료! 탱글~`);
-    } else {
-      asmrAudio.playPress(0.7);
-      showToast('나만의 커스텀 말랑이가 완성되었어요! 🫧');
-      setSpeech('새로운 질감이랑 파츠 너무 마음에 들어! 만져봐~');
-    }
-  });
-}
-
-// ==========================================
-// 8. Phase 2: Recipe Collection Book & Daily Order Mission
-// ==========================================
-const collectionModal = document.getElementById('collection-modal');
-const btnOpenCollection = document.getElementById('btn-open-collection');
-const btnCloseCollectionModal = document.getElementById('btn-close-collection-modal');
-const tabBtnRecipes = document.getElementById('tab-btn-recipes');
-const tabBtnMission = document.getElementById('tab-btn-mission');
-const panelRecipes = document.getElementById('panel-recipes');
-const panelMission = document.getElementById('panel-mission');
-const recipeCountLabel = document.getElementById('recipe-count-label');
-const dailyHintBox = document.getElementById('daily-hint-box');
-const recipeGrid = document.getElementById('recipe-grid');
-
-const streakCountText = document.getElementById('streak-count-text');
-const missionGuestAvatar = document.getElementById('mission-guest-avatar');
-const missionGuestName = document.getElementById('mission-guest-name');
-const missionDateText = document.getElementById('mission-date-text');
-const missionSpeechText = document.getElementById('mission-speech-text');
-const missionConditions = document.getElementById('mission-conditions');
-const btnDeliverOrder = document.getElementById('btn-deliver-order');
-
-function renderCollectionAndMission() {
-  saveState = loadSave();
-  const todayStr = getTodayStr();
-
-  // 1. Recipes Grid
-  if (recipeCountLabel) {
-    recipeCountLabel.textContent = `${saveState.unlockedRecipes.length} / ${RECIPES.length}`;
-  }
-  const hintRecipe = getTodayHintRecipe(todayStr, saveState.unlockedRecipes);
-  if (dailyHintBox && hintRecipe) {
-    dailyHintBox.textContent = `💡 오늘의 힌트: ${hintRecipe.hint}`;
-  }
-
-  if (recipeGrid) {
-    recipeGrid.innerHTML = '';
-    RECIPES.forEach((r) => {
-      const unlocked = saveState.unlockedRecipes.includes(r.id);
-      const baseObj = SLIME_BASES.find((b) => b.id === r.base);
-      const colorObj = SLIME_COLORS.find((c) => c.hex.toLowerCase() === r.color.toLowerCase());
-      const partsNames = r.parts
-        .map((pid) => (SLIME_PARTS.find((p) => p.id === pid) || {}).icon || pid)
-        .join(' ');
-
-      const card = document.createElement('div');
-      card.className = `recipe-card ${unlocked ? 'unlocked' : 'locked'}`;
-      card.innerHTML = `
-        <div class="recipe-top">
-          <span class="recipe-icon">${r.icon}</span>
-          <span class="recipe-name">${unlocked ? r.name : '??? (미발견)'}</span>
-        </div>
-        <div class="recipe-meta">
-          ${unlocked ? `${baseObj ? baseObj.name : r.base} · ${colorObj ? colorObj.name : r.color}<br/>파츠: ${partsNames}` : r.hint}
+      btn.className = `hat-item-btn ${equipped ? 'equipped' : ''} ${!unlocked ? 'locked' : ''}`;
+      btn.disabled = !unlocked;
+      btn.innerHTML = `
+        <span class="hat-icon">${unlocked ? hat.icon : '🔒'}</span>
+        <div>
+          <div class="hat-name">${unlocked ? hat.name : '미획득 (캡슐)'}</div>
+          <div class="hat-rarity">${unlocked ? (equipped ? '착용 중 ✨' : hat.rarity) : hat.rarity}</div>
         </div>
       `;
       if (unlocked) {
-        card.title = '클릭하면 이 레시피로 바로 변신합니다';
-        card.addEventListener('click', () => {
+        btn.addEventListener('click', () => {
+          const nextHat = equipped ? '' : hat.id;
           saveState = updateSave((s) => {
-            s.currentBase = r.base;
-            s.currentColor = r.color;
-            s.currentParts = [...r.parts];
+            s.equippedHat = nextHat;
             return s;
           });
-          applySlimeAppearance(r.base, r.color, r.parts);
-          collectionModal.classList.remove('show');
-          showToast(`[${r.icon} ${r.name}] 레시피를 적용했어요!`);
+          applyEquippedHat(nextHat);
+          asmrAudio.playBubblePop(1.25);
+          renderCustomizeModal();
+          showToast(nextHat ? `[${hat.icon} ${hat.name}] 착용 완료!` : '모자를 벗었어요.');
         });
       }
-      recipeGrid.appendChild(card);
+      hatClosetGrid.appendChild(btn);
     });
   }
-
-  // 2. Daily Customer Order Mission
-  const todayOrder = getTodayOrder(todayStr);
-  const streak = getStreakCount(saveState.stamps);
-  if (streakCountText) streakCountText.textContent = `${streak}일째 (총 ${saveState.stamps.length}회)`;
-  if (missionGuestAvatar) missionGuestAvatar.textContent = todayOrder.avatar;
-  if (missionGuestName) missionGuestName.textContent = todayOrder.guest;
-  if (missionDateText) missionDateText.textContent = `${todayStr} 오늘의 의뢰`;
-  if (missionSpeechText) missionSpeechText.textContent = `"${todayOrder.text}"`;
-
-  if (missionConditions) {
-    missionConditions.innerHTML = '';
-    if (todayOrder.need.base) {
-      const b = SLIME_BASES.find((x) => x.id === todayOrder.need.base);
-      missionConditions.innerHTML += `<span class="cond-chip">질감: ${b ? b.name : todayOrder.need.base}</span>`;
-    }
-    if (todayOrder.need.color) {
-      const c = SLIME_COLORS.find((x) => x.hex.toLowerCase() === todayOrder.need.color.toLowerCase());
-      missionConditions.innerHTML += `<span class="cond-chip">컬러: ${c ? c.name : todayOrder.need.color}</span>`;
-    }
-    if (todayOrder.need.parts) {
-      const pText = todayOrder.need.parts
-        .map((pid) => {
-          const p = SLIME_PARTS.find((x) => x.id === pid);
-          return p ? `${p.icon}${p.name}` : pid;
-        })
-        .join(', ');
-      missionConditions.innerHTML += `<span class="cond-chip">필수 파츠: ${pText} 포함</span>`;
-    }
-  }
-
-  const alreadyDeliveredToday = saveState.lastOrderDate === todayStr;
-  if (btnDeliverOrder) {
-    btnDeliverOrder.disabled = alreadyDeliveredToday;
-    btnDeliverOrder.textContent = alreadyDeliveredToday
-      ? '✅ 오늘의 주문 납품 완료!'
-      : '🎁 지금 말랑이로 납품하기';
-  }
 }
 
-if (btnOpenCollection) {
-  btnOpenCollection.addEventListener('click', () => {
-    renderCollectionAndMission();
-    collectionModal.classList.add('show');
+if (btnOpenCustomize) {
+  btnOpenCustomize.addEventListener('click', () => {
+    renderCustomizeModal();
+    customizeModal.classList.add('show');
   });
 }
 
-if (btnCloseCollectionModal) {
-  btnCloseCollectionModal.addEventListener('click', () => collectionModal.classList.remove('show'));
+if (btnCloseCustomize) {
+  btnCloseCustomize.addEventListener('click', () => customizeModal.classList.remove('show'));
 }
 
-if (tabBtnRecipes && tabBtnMission) {
-  tabBtnRecipes.addEventListener('click', () => {
-    tabBtnRecipes.classList.add('active');
-    tabBtnMission.classList.remove('active');
-    panelRecipes.classList.remove('hidden');
-    panelMission.classList.add('hidden');
-  });
-  tabBtnMission.addEventListener('click', () => {
-    tabBtnMission.classList.add('active');
-    tabBtnRecipes.classList.remove('active');
-    panelMission.classList.remove('hidden');
-    panelRecipes.classList.add('hidden');
-  });
-}
-
-if (btnDeliverOrder) {
-  btnDeliverOrder.addEventListener('click', () => {
-    const todayStr = getTodayStr();
-    const order = getTodayOrder(todayStr);
-
-    if (saveState.lastOrderDate === todayStr) {
-      showToast('오늘은 이미 납품을 완료했어요!');
-      return;
-    }
-
-    const need = order.need;
-    if (need.base && saveState.currentBase !== need.base) {
-      const b = SLIME_BASES.find((x) => x.id === need.base);
-      showToast(`질감을 [${b ? b.name : need.base}](으)로 먼저 맞춰주세요! 🧪`);
-      return;
-    }
-    if (need.color && saveState.currentColor.toLowerCase() !== need.color.toLowerCase()) {
-      const c = SLIME_COLORS.find((x) => x.hex.toLowerCase() === need.color.toLowerCase());
-      showToast(`컬러를 [${c ? c.name : need.color}](으)로 먼저 맞춰주세요! 🎨`);
-      return;
-    }
-    if (need.parts && !need.parts.every((pid) => saveState.currentParts.includes(pid))) {
-      showToast('손님이 요청한 필수 파츠가 빠져 있어요! 🧪');
-      return;
-    }
-
-    const rewardInfo = SLIME_PARTS.find((p) => p.id === order.rewardPart);
+if (btnUnequipHat) {
+  btnUnequipHat.addEventListener('click', () => {
     saveState = updateSave((s) => {
-      s.lastOrderDate = todayStr;
-      if (!s.stamps.includes(todayStr)) s.stamps.push(todayStr);
-      if (order.rewardPart && !s.ownedParts.includes(order.rewardPart)) {
-        s.ownedParts.push(order.rewardPart);
-      }
+      s.equippedHat = '';
       return s;
     });
-
-    asmrAudio.playUnlockChime();
-    renderCollectionAndMission();
-    const streak = getStreakCount(saveState.stamps);
-    const rewardMsg = rewardInfo ? `보상 파츠 [${rewardInfo.icon}${rewardInfo.name}] 획득!` : '';
-    showToast(`🎉 납품 성공! 스탬프 쾅! (${streak}일 연속) ${rewardMsg}`);
-    setSpeech(`오늘의 손님 의뢰 성공! ${rewardMsg} 고마워~ 💖`);
+    applyEquippedHat('');
+    renderCustomizeModal();
+    showToast('모자를 벗었어요.');
   });
 }
 
 // ==========================================
-// 9. Phase 3: Emotional Detox + 1080x1080 Card + Once-a-Day Fortune Prescription
+// 8. Jelly Capsule Gacha Modal (Pop to Unlock 3D Hats)
+// ==========================================
+const capsuleModal = document.getElementById('capsule-modal');
+const btnCloseCapsule = document.getElementById('btn-close-capsule');
+const capsuleOrb = document.getElementById('capsule-orb');
+const capsuleStatusTitle = document.getElementById('capsule-status-title');
+const capsuleStatusDesc = document.getElementById('capsule-status-desc');
+const capsuleProgressFill = document.getElementById('capsule-progress-fill');
+const btnPopCapsule = document.getElementById('btn-pop-capsule');
+
+function renderCapsuleModal() {
+  saveState = loadSave();
+  if (capsuleOrb) {
+    capsuleOrb.textContent = saveState.capsulesReady > 0 ? '🎁' : '🫧';
+    capsuleOrb.classList.remove('pop');
+  }
+  if (capsuleStatusTitle) {
+    capsuleStatusTitle.textContent =
+      saveState.capsulesReady > 0
+        ? `보유 중인 젤리 캡슐: ${saveState.capsulesReady}개!`
+        : `다음 캡슐까지 ${Math.round(saveState.squishGauge)}% 모였어요`;
+  }
+  if (capsuleStatusDesc) {
+    capsuleStatusDesc.textContent =
+      saveState.capsulesReady > 0
+        ? '캡슐을 톡! 터뜨리면 말랑이 머리에 씌울 수 있는 3D 액세서리가 나와요!'
+        : '말랑이를 꾹꾹 누르고 던지면 게이지가 금방 차올라요! (100% 달성 시 캡슐 1개)';
+  }
+  if (capsuleProgressFill) {
+    capsuleProgressFill.style.width = `${Math.min(100, Math.round(saveState.squishGauge))}%`;
+  }
+  if (btnPopCapsule) {
+    btnPopCapsule.disabled = saveState.capsulesReady <= 0;
+    btnPopCapsule.textContent =
+      saveState.capsulesReady > 0 ? '✨ 캡슐 톡! 열어보기' : '말랑이를 더 주물러서 게이지 채우기';
+  }
+}
+
+if (btnOpenCapsule) {
+  btnOpenCapsule.addEventListener('click', () => {
+    renderCapsuleModal();
+    capsuleModal.classList.add('show');
+  });
+}
+
+if (btnCloseCapsule) {
+  btnCloseCapsule.addEventListener('click', () => capsuleModal.classList.remove('show'));
+}
+
+if (btnPopCapsule) {
+  btnPopCapsule.addEventListener('click', () => {
+    if (saveState.capsulesReady <= 0) return;
+
+    const lockedHats = SLIME_HATS.filter((h) => !saveState.unlockedHats.includes(h.id));
+    const pool = lockedHats.length > 0 ? lockedHats : SLIME_HATS;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    const isNew = !saveState.unlockedHats.includes(picked.id);
+
+    saveState = updateSave((s) => {
+      s.capsulesReady = Math.max(0, (s.capsulesReady || 1) - 1);
+      if (isNew) s.unlockedHats.push(picked.id);
+      s.equippedHat = picked.id;
+      return s;
+    });
+
+    applyEquippedHat(picked.id);
+    syncCapsuleBadge();
+    asmrAudio.playUnlockChime();
+    spawnParticle('star');
+    spawnParticle('heart');
+
+    if (capsuleOrb) {
+      capsuleOrb.textContent = picked.icon;
+      capsuleOrb.classList.add('pop');
+    }
+    if (capsuleStatusTitle) {
+      capsuleStatusTitle.textContent = isNew
+        ? `🎉 새 아이템 획득! [${picked.icon} ${picked.name}]`
+        : `✨ [${picked.icon} ${picked.name}] 바로 착용!`;
+    }
+    if (capsuleStatusDesc) {
+      capsuleStatusDesc.textContent = `${picked.desc} — 말랑이 머리 위에 바로 씌워줬어요!`;
+    }
+    if (btnPopCapsule) {
+      btnPopCapsule.disabled = saveState.capsulesReady <= 0;
+      btnPopCapsule.textContent =
+        saveState.capsulesReady > 0 ? `✨ 남은 캡슐(${saveState.capsulesReady}개) 더 열기` : '모두 열었어요! 더 놀아서 게이지 채우기';
+    }
+    setSpeech(`우와! 내 머리 위에 ${picked.icon} ${picked.name} 생겼다!! 어때? ✨`);
+  });
+}
+
+// ==========================================
+// 9. Emotional Detox & Lightweight Reply + Once-a-Day Coupang Fortune
 // ==========================================
 const detoxModal = document.getElementById('detox-modal');
 const btnOpenDetox = document.getElementById('btn-open-detox');
@@ -2155,18 +2038,15 @@ const btnCloseDetoxModal = document.getElementById('btn-close-detox-modal');
 const inputDetoxText = document.getElementById('input-detox-text');
 const btnStartDetox = document.getElementById('btn-start-detox');
 
-const cardResultModal = document.getElementById('card-result-modal');
-const btnCloseCardResult = document.getElementById('btn-close-card-result');
-const cardPreviewImg = document.getElementById('card-preview-img');
-const btnShareDownloadCard = document.getElementById('btn-share-download-card');
-const btnQuoteCard = document.getElementById('btn-quote-card');
+const detoxDoneModal = document.getElementById('detox-done-modal');
+const btnCloseDetoxDone = document.getElementById('btn-close-detox-done');
+const btnOkDetoxDone = document.getElementById('btn-ok-detox-done');
+const detoxReplyText = document.getElementById('detox-reply-text');
 
 const fortuneBox = document.getElementById('fortune-prescription-box');
 const fortuneBadge = document.getElementById('fortune-badge');
 const fortuneMsg = document.getElementById('fortune-msg');
 const btnFortuneCta = document.getElementById('btn-fortune-cta');
-
-let latestCardCanvas = null;
 
 if (btnOpenDetox) {
   btnOpenDetox.addEventListener('click', () => {
@@ -2188,10 +2068,9 @@ if (btnStartDetox) {
       return;
     }
     currentDetoxRawText = raw;
-    inputDetoxText.value = ''; // Immediately wipe input DOM value
+    inputDetoxText.value = '';
     detoxModal.classList.remove('show');
 
-    // Place characters on slime front overlay
     if (elDetoxCharsWrap && elDetoxOverlay) {
       elDetoxCharsWrap.innerHTML = '';
       detoxCharElements = [];
@@ -2217,67 +2096,20 @@ if (btnStartDetox) {
   });
 }
 
-function openCardResultModal({ mode = 'quote', detoxText = '' } = {}) {
-  // Temporarily pose slime dead-center and close-up so the card portrait is huge, adorable & crystal-clear!
-  const prevPos = slimeGroup.position.clone();
-  const prevRot = slimeGroup.rotation.clone();
-  const prevScale = slimeGroup.scale.clone();
-  const prevShadowPos = shadowMesh.position.clone();
-  const prevShadowScale = shadowMesh.scale.clone();
+function openDetoxDoneModal(detoxText = '') {
+  addSquishEnergy(35); // Reward capsule energy for completing detox!
 
-  setFace('normal');
-  slimeGroup.position.set(0, -0.08, 0);
-  slimeGroup.rotation.set(0.04, 0, 0);
-  slimeGroup.scale.set(1.25, 1.20, 1.25);
-  shadowMesh.position.set(0, -1.15, -0.2);
-  shadowMesh.scale.set(1.05, 0.32, 1);
-
-  renderer.render(scene, camera);
-
-  const activeQuotes = I18N[currentLang].quotes;
-  const quoteStr = activeQuotes[quoteIdx % activeQuotes.length];
-  const mainQuote =
-    mode === 'detox'
-      ? '오늘 받은 스트레스, 말랑이가 한입에 꿀꺽 삼킴! 내일부터 행운 폭발 ✨'
-      : quoteStr;
-  const subBadge =
-    mode === 'detox' ? '스트레스 퇴치 행운 부적' : '오늘의 말랑이 행운 부적';
-
-  const comboKey = makeComboKey(saveState.currentBase, saveState.currentColor, saveState.currentParts);
-  const matchedRecipe = RECIPES.find((r) => makeComboKey(r.base, r.color, r.parts) === comboKey);
-  const baseObj = SLIME_BASES.find((b) => b.id === saveState.currentBase);
-  const colorObj = SLIME_COLORS.find((c) => c.hex.toLowerCase() === saveState.currentColor.toLowerCase());
-  const fallbackName = `✨ ${colorObj ? colorObj.name : '민트'} ${baseObj ? baseObj.name : '젤리'} 말랑이`;
-
-  latestCardCanvas = renderSquareCardCanvas({
-    glCanvas: canvas,
-    slimeColor: saveState.currentColor,
-    ddayTitle: customTitle,
-    ddayBadge: elDday ? elDday.textContent : 'D-DAY',
-    mainQuote,
-    subBadge,
-    recipeName: matchedRecipe ? `${matchedRecipe.icon} ${matchedRecipe.name}` : fallbackName
-  });
-
-  // Restore slime's live play position immediately
-  slimeGroup.position.copy(prevPos);
-  slimeGroup.rotation.copy(prevRot);
-  slimeGroup.scale.copy(prevScale);
-  shadowMesh.position.copy(prevShadowPos);
-  shadowMesh.scale.copy(prevShadowScale);
-  renderer.render(scene, camera);
-
-  if (cardPreviewImg && latestCardCanvas) {
-    cardPreviewImg.src = latestCardCanvas.toDataURL('image/png');
+  if (detoxReplyText) {
+    const reply = DETOX_REACTIONS[Math.floor(Math.random() * DETOX_REACTIONS.length)];
+    detoxReplyText.textContent = `"${reply}"`;
   }
 
-  // ONCE-A-DAY Coupang Fortune Prescription Gate:
-  // Checks if today's fortune has already been shown. If not, shows it ONCE today and marks today consumed.
+  // ONCE-A-DAY Coupang Fortune Prescription Gate
   const canShowFortuneToday = checkAndConsumeDailyFortune(true);
   if (fortuneBox) {
     if (canShowFortuneToday) {
       const fortune = pickFortunePrescription(detoxText, getTodayStr());
-      if (fortuneBadge) fortuneBadge.textContent = `${fortune.badge} (오늘의 1회 포춘쿠키)`;
+      if (fortuneBadge) fortuneBadge.textContent = `${fortune.badge} (오늘의 1회 처방)`;
       if (fortuneMsg) fortuneMsg.textContent = fortune.message;
       if (btnFortuneCta) {
         btnFortuneCta.textContent = fortune.ctaText;
@@ -2289,35 +2121,17 @@ function openCardResultModal({ mode = 'quote', detoxText = '' } = {}) {
     }
   }
 
-  if (cardResultModal) {
-    cardResultModal.classList.add('show');
+  if (detoxDoneModal) {
+    detoxDoneModal.classList.add('show');
   }
 }
 
-if (btnQuoteCard) {
-  btnQuoteCard.addEventListener('click', () => {
-    openCardResultModal({ mode: 'quote' });
-  });
+if (btnCloseDetoxDone) {
+  btnCloseDetoxDone.addEventListener('click', () => detoxDoneModal.classList.remove('show'));
 }
 
-if (btnCloseCardResult) {
-  btnCloseCardResult.addEventListener('click', () => {
-    cardResultModal.classList.remove('show');
-  });
-}
-
-if (btnShareDownloadCard) {
-  btnShareDownloadCard.addEventListener('click', async () => {
-    if (!latestCardCanvas) return;
-    const res = await shareOrDownloadCardCanvas(latestCardCanvas, `mallang-${getTodayStr()}.png`);
-    if (res.ok) {
-      showToast(
-        res.method === 'share'
-          ? '공유 시트를 열었어요! 인스타·카톡으로 보내 보세요 ✨'
-          : '1080×1080 카드 PNG가 저장되었어요! 📸'
-      );
-    }
-  });
+if (btnOkDetoxDone) {
+  btnOkDetoxDone.addEventListener('click', () => detoxDoneModal.classList.remove('show'));
 }
 
 // ==========================================
@@ -2451,7 +2265,7 @@ badgeObserver.observe(document.documentElement, { childList: true, subtree: true
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('./sw.js?v=52')
+      .register('./sw.js?v=53')
       .then((reg) => {
         reg.update().catch(() => {});
       })

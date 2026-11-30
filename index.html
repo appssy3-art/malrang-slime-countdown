@@ -24,10 +24,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=52" />
+  <link rel="stylesheet" href="./styles.css?v=53" />
 </head>
 <body>
-  <!-- Phase 4: Smartphone Camera AR Video Background Layer -->
+  <!-- Smartphone Camera AR Video Background Layer -->
   <video id="ar-camera-video" class="ar-camera-video" autoplay muted playsinline></video>
 
   <div class="app-layout" id="app-layout">
@@ -36,7 +36,7 @@
       <div class="dday-header-top">
         <span class="dday-sub-label" id="target-label">2026 연말까지</span>
         <div class="dday-header-actions">
-          <button type="button" class="btn-sound-toggle" id="btn-sound-toggle" aria-label="ASMR 소리 켜기/끄기" title="ASMR 소리 ON/OFF">
+          <button type="button" class="btn-sound-toggle" id="btn-sound-toggle" aria-label="ASMR 소리 켜기/끄기" title="소리 ON/OFF">
             <span id="sound-icon">🔊</span>
           </button>
           <button type="button" class="btn-ar-toggle" id="btn-ar-toggle" aria-label="카메라 AR 모드" title="내 책상 위 카메라 AR 모드">
@@ -80,17 +80,17 @@
         <div class="studio-pedestal"></div>
       </div>
 
-      <!-- Stage Top Quick Bar: Detox & Recipe Craft Trigger -->
+      <!-- Stage Top Quick Bar: Detox, Customize & Jelly Capsule Gacha -->
       <div class="stage-top-tools">
         <button type="button" class="stage-pill-btn detox-btn" id="btn-open-detox" title="오늘의 스트레스·속마음을 적고 말랑이를 문질러 날려보세요">
           <span>🫧 속마음 털어놓기</span>
         </button>
-        <button type="button" class="stage-pill-btn craft-btn" id="btn-open-craft" title="말랑이 질감·색·속재료 파츠 조합하기">
-          <span>🧪 파츠·질감 조합</span>
+        <button type="button" class="stage-pill-btn craft-btn" id="btn-open-customize" title="말랑이 색·질감·3D 모자 꾸미기">
+          <span>🎨 꾸미기</span>
         </button>
-        <button type="button" class="stage-pill-btn collection-btn" id="btn-open-collection" title="숨은 레시피 도감 & 오늘의 주문 미션">
-          <span>📖 도감·미션</span>
-          <span class="badge-count" id="collection-progress-badge">0/12</span>
+        <button type="button" class="stage-pill-btn capsule-btn" id="btn-open-capsule" title="말랑이를 꾹꾹 눌러 게이지를 채우고 3D 모자·아이템을 뽑아보세요!">
+          <span>🎁 캡슐</span>
+          <span class="badge-count" id="capsule-gauge-badge">0%</span>
         </button>
       </div>
 
@@ -99,7 +99,7 @@
         <p class="dialog-text" id="speech-text">안녕! 나 잡아서 흔들거나 던져봐~ 탱글!</p>
       </div>
 
-      <!-- Phase 3: Emotional Detox Dissolving Letters Overlay on Slime -->
+      <!-- Emotional Detox Dissolving Letters Overlay on Slime -->
       <div class="detox-overlay" id="detox-overlay" aria-hidden="true">
         <div class="detox-guide-pill" id="detox-guide-pill">손가락으로 말랑이를 꾹꾹 문질러 글자를 녹여주세요!</div>
         <div class="detox-chars-wrap" id="detox-chars-wrap"></div>
@@ -176,15 +176,12 @@
           </svg>
           <span id="text-next-quote">다른 한마디</span>
         </button>
-        <button type="button" class="btn btn-ghost" id="btn-copy-quote">
+        <button type="button" class="btn btn-solid" id="btn-copy-quote">
           <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
           </svg>
           <span id="text-copy-quote">문구 복사</span>
-        </button>
-        <button type="button" class="btn btn-solid" id="btn-quote-card" title="1080x1080 정사각 이미지 카드로 저장·공유">
-          <span>📸 카드 저장</span>
         </button>
       </div>
     </section>
@@ -194,97 +191,71 @@
     </footer>
   </div>
 
-  <!-- Phase 1 & 2: Slime Craft Drawer Modal (Base Texture, Color, 3D Inner Parts) -->
-  <div class="modal-backdrop" id="craft-modal" aria-hidden="true">
+  <!-- Slime Customize Modal (Color, Texture & 3D Hat Closet) -->
+  <div class="modal-backdrop" id="customize-modal" aria-hidden="true">
     <div class="modal-dialog craft-dialog">
       <div class="modal-header">
-        <h2 class="modal-title">🧪 말랑이 질감 & 속재료 조합</h2>
-        <button type="button" class="btn-close" id="btn-close-craft-modal" aria-label="닫기">✕</button>
+        <h2 class="modal-title">🎨 말랑이 꾸미기 옷장</h2>
+        <button type="button" class="btn-close" id="btn-close-customize" aria-label="닫기">✕</button>
       </div>
 
       <div class="modal-body">
         <div>
-          <label class="input-label">1. 베이스 질감 (4종)</label>
-          <div class="craft-grid-4" id="craft-base-list"></div>
-        </div>
-
-        <div>
-          <label class="input-label">2. 젤리 컬러 (6종)</label>
+          <label class="input-label">1. 젤리 컬러 (6종)</label>
           <div class="craft-color-list" id="craft-color-list"></div>
         </div>
 
         <div>
+          <label class="input-label">2. 젤리 질감 (3종)</label>
+          <div class="craft-grid-3" id="craft-base-list"></div>
+        </div>
+
+        <div>
           <div class="label-row">
-            <label class="input-label">3. 뱃속 3D 파츠 (3개 선택 - 클릭해서 추가)</label>
-            <button type="button" class="btn-mini-clear" id="btn-clear-parts">비우기</button>
+            <label class="input-label">3. 머리 위 3D 액세서리 (<span id="hat-count-label">0/8</span>)</label>
+            <button type="button" class="btn-mini-clear" id="btn-unequip-hat">모자 벗기</button>
           </div>
-          <div class="selected-parts-tray" id="selected-parts-tray"></div>
-          <div class="craft-parts-list" id="craft-parts-list"></div>
+          <div class="hat-closet-grid" id="hat-closet-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Jelly Capsule Gacha Modal -->
+  <div class="modal-backdrop" id="capsule-modal" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 class="modal-title">🎁 말랑이 젤리 캡슐 뽑기</h2>
+        <button type="button" class="btn-close" id="btn-close-capsule" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="capsule-stage-box" id="capsule-stage-box">
+          <div class="capsule-orb" id="capsule-orb">🫧</div>
+          <div class="capsule-status-title" id="capsule-status-title">보유 중인 캡슐: 1개</div>
+          <p class="capsule-status-desc" id="capsule-status-desc">
+            말랑이를 꾹꾹 누르고 던지면 게이지가 차올라요! 100%가 되면 새 3D 액세서리 캡슐을 1개 받습니다.
+          </p>
+        </div>
+
+        <div class="capsule-progress-track">
+          <div class="capsule-progress-fill" id="capsule-progress-fill" style="width: 0%;"></div>
         </div>
       </div>
 
       <div class="modal-footer">
-        <button type="button" class="btn btn-solid" id="btn-confirm-craft" style="width: 100%;">
-          ✨ 이 조합으로 굳히기 (레시피 판정)
+        <button type="button" class="btn btn-solid" id="btn-pop-capsule" style="width: 100%;">
+          ✨ 캡슐 톡! 열어보기
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Phase 2: Hidden Recipe Collection & Daily Mission Modal -->
-  <div class="modal-backdrop" id="collection-modal" aria-hidden="true">
-    <div class="modal-dialog collection-dialog">
-      <div class="modal-header">
-        <div class="tab-switch-group">
-          <button type="button" class="modal-tab-btn active" id="tab-btn-recipes">📖 레시피 도감</button>
-          <button type="button" class="modal-tab-btn" id="tab-btn-mission">💌 오늘의 주문</button>
-        </div>
-        <button type="button" class="btn-close" id="btn-close-collection-modal" aria-label="닫기">✕</button>
-      </div>
-
-      <!-- Tab 1: 12 Recipes Grid -->
-      <div class="modal-body" id="panel-recipes">
-        <div class="collection-summary-bar">
-          <span class="summary-title">발견한 말랑이</span>
-          <strong class="summary-count" id="recipe-count-label">0 / 12</strong>
-        </div>
-        <div class="daily-hint-box" id="daily-hint-box">
-          💡 오늘의 힌트: 밤하늘에 별과 유리가 떠 있다
-        </div>
-        <div class="recipe-grid" id="recipe-grid"></div>
-      </div>
-
-      <!-- Tab 2: Daily Customer Order Mission -->
-      <div class="modal-body hidden" id="panel-mission">
-        <div class="streak-banner" id="streak-banner">
-          <span>🔥 연속 납품 스탬프</span>
-          <strong id="streak-count-text">0일째</strong>
-        </div>
-
-        <div class="mission-guest-card">
-          <div class="guest-header">
-            <span class="guest-avatar" id="mission-guest-avatar">🐰</span>
-            <div>
-              <div class="guest-name" id="mission-guest-name">손님 의뢰</div>
-              <div class="guest-date" id="mission-date-text">오늘의 스페셜 오더</div>
-            </div>
-          </div>
-          <p class="guest-speech" id="mission-speech-text"></p>
-          <div class="mission-conditions" id="mission-conditions"></div>
-        </div>
-
-        <button type="button" class="btn btn-solid" id="btn-deliver-order" style="width: 100%;">
-          🎁 지금 말랑이로 납품하기
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Phase 3: Emotional Detox Input Modal -->
+  <!-- Emotional Detox Input Modal -->
   <div class="modal-backdrop" id="detox-modal" aria-hidden="true">
     <div class="modal-dialog">
       <div class="modal-header">
-        <h2 class="modal-title">🫧 속마음 털어놓기 (감정 디톡스)</h2>
+        <h2 class="modal-title">🫧 속마음 털어놓기</h2>
         <button type="button" class="btn-close" id="btn-close-detox-modal" aria-label="닫기">✕</button>
       </div>
 
@@ -306,34 +277,36 @@
     </div>
   </div>
 
-  <!-- Phase 3 + Once-a-Day Fortune Prescription Result & 1080x1080 Card Modal -->
-  <div class="modal-backdrop" id="card-result-modal" aria-hidden="true">
-    <div class="modal-dialog card-result-dialog">
+  <!-- Lightweight Detox Complete Modal (No bulky PNG card! + Once-a-Day Fortune) -->
+  <div class="modal-backdrop" id="detox-done-modal" aria-hidden="true">
+    <div class="modal-dialog">
       <div class="modal-header">
-        <h2 class="modal-title" id="card-result-title">✨ 말랑이 힐링 카드</h2>
-        <button type="button" class="btn-close" id="btn-close-card-result" aria-label="닫기">✕</button>
+        <h2 class="modal-title">🫧 속마음 소화 완료!</h2>
+        <button type="button" class="btn-close" id="btn-close-detox-done" aria-label="닫기">✕</button>
       </div>
 
       <div class="modal-body">
-        <div class="card-preview-wrap">
-          <img id="card-preview-img" class="card-preview-img" alt="1080x1080 말랑이 카드 미리보기" />
+        <div class="detox-reply-box">
+          <div class="detox-reply-avatar">🍮</div>
+          <p class="detox-reply-text" id="detox-reply-text">
+            "방금 그 스트레스, 내가 한입에 앙! 씹어먹어 버렸어! 꺼억~ 🫧"
+          </p>
         </div>
-        <p class="share-guide-text">인스타 스토리·카톡으로 보내 보세요! (미지원 기기는 PNG로 자동 저장됩니다)</p>
 
         <!-- ONCE-A-DAY Fortune Prescription Box (Hidden if already shown today) -->
         <div class="fortune-prescription-box hidden" id="fortune-prescription-box">
-          <div class="fortune-badge" id="fortune-badge">🍬 말랑이의 오늘의 처방 (하루 1회)</div>
+          <div class="fortune-badge" id="fortune-badge">🍫 말랑이의 당 충전 처방</div>
           <p class="fortune-msg" id="fortune-msg"></p>
           <a href="#" target="_blank" rel="noopener noreferrer" class="btn-fortune-cta" id="btn-fortune-cta">
-            🎁 오늘의 행운 아이템 구경하기
+            🎁 로켓배송 간식 구경하기
           </a>
           <p class="fortune-disclosure">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
         </div>
       </div>
 
       <div class="modal-footer">
-        <button type="button" class="btn btn-solid" id="btn-share-download-card" style="width: 100%;">
-          📤 카드 공유 / 이미지 저장 (1080×1080)
+        <button type="button" class="btn btn-solid" id="btn-ok-detox-done" style="width: 100%;">
+          개운해졌다! 말랑이 더 만지기 ✨
         </button>
       </div>
     </div>
@@ -348,7 +321,6 @@
       </div>
 
       <div class="modal-body">
-        <!-- Quick Presets -->
         <label class="input-label" id="text-preset-label">원터치 추천 프리셋</label>
         <div class="preset-chips">
           <button type="button" class="preset-chip" id="preset-chip-0" data-key="p1" data-title="2026 연말까지" data-date="2026-12-31">🎆 2026 연말</button>
@@ -358,7 +330,6 @@
           <button type="button" class="preset-chip" id="preset-chip-4" data-key="p5" data-title="우리의 기념일" data-date="2026-12-24">💖 기념일</button>
         </div>
 
-        <!-- Custom Inputs -->
         <div class="form-group">
           <label class="input-label" for="input-dday-title" id="text-label-dday-title">디데이 제목</label>
           <input type="text" class="text-input" id="input-dday-title" placeholder="예: 2026 연말까지, 우리 100일" maxlength="20" />
@@ -433,6 +404,6 @@
       }
     }
   </script>
-  <script type="module" src="./app.js?v=52"></script>
+  <script type="module" src="./app.js?v=53"></script>
 </body>
 </html>
