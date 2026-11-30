@@ -1,4 +1,26 @@
 import * as THREE from 'three';
+import {
+  getTodayStr,
+  loadSave,
+  updateSave,
+  makeComboKey,
+  checkAndConsumeDailyFortune,
+  getStreakCount
+} from './save.js';
+import { asmrAudio } from './audio.js';
+import {
+  SLIME_BASES,
+  SLIME_COLORS,
+  SLIME_PARTS,
+  RECIPES,
+  getTodayOrder,
+  getTodayHintRecipe,
+  pickFortunePrescription
+} from './data.js';
+import {
+  renderSquareCardCanvas,
+  shareOrDownloadCardCanvas
+} from './card.js';
 
 // ==========================================
 // 0. Internationalization (i18n: Korean / English)
@@ -482,9 +504,11 @@ const renderer = new THREE.WebGLRenderer({
   canvas,
   alpha: true,
   antialias: true,
+  preserveDrawingBuffer: true,
   powerPreference: 'high-performance'
 });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setClearAlpha(0);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 
@@ -523,7 +547,8 @@ scene.environment = pmrem.fromScene(envScene, 0.04).texture;
 pmrem.dispose();
 
 // Studio Lights
-scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+const ambientLight = new THREE.AmbientLight(0xffffff, 1.2);
+scene.add(ambientLight);
 
 const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
 keyLight.position.set(3.5, 5.5, 5);
@@ -542,7 +567,7 @@ const slimeGroup = new THREE.Group();
 scene.add(slimeGroup);
 
 // 3a. Sculpted Droplet/Dome Slime Geometry (Chubby & Cute)
-const bodyGeo = new THREE.SphereGeometry(1.08, 48, 36);
+const bodyGeo = new THREE.SphereGeometry(1.08, 64, 48);
 const posAttr = bodyGeo.attributes.position;
 for (let i = 0; i < posAttr.count; i++) {
   let x = posAttr.getX(i);
@@ -565,27 +590,218 @@ for (let i = 0; i < posAttr.count; i++) {
 }
 bodyGeo.computeVertexNormals();
 
-// Vibrant Glossy Candy Jelly Slime Material (100% Reliable & Translucent)
+// Phase 1: Vertex Shader Touch Indentation & Jelly Ripple Uniforms
+const jellyUniforms = {
+  uTouchPos: { value: [new THREE.Vector3(0, 0, 1.1), new THREE.Vector3(0, 0, 1.1), new THREE.Vector3(0, 0, 1.1)] },
+  uTouchPower: { value: [0.0, 0.0, 0.0] },
+  uTime: { value: 0.0 }
+};
+const touchVelocity = [0.0, 0.0, 0.0];
+const touchTargetPower = [0.0, 0.0, 0.0];
+
+// Vibrant Glossy Candy Jelly Slime Material (with 4 Base Texture Presets + Touch Shader)
 const jellyMat = new THREE.MeshPhysicalMaterial({
-  color: 0x3af0c6,          // Luminous mint jelly
-  emissive: 0x11b58f,       // Inner warm glow
-  emissiveIntensity: 0.28,
+  color: 0x3af0c6,
+  emissive: 0x11b58f,
+  emissiveIntensity: 0.25,
   transparent: true,
-  opacity: 0.88,            // Beautiful crystal jelly presence
-  roughness: 0.02,
+  opacity: 0.86,
+  roughness: 0.05,
   metalness: 0.0,
-  clearcoat: 1.0,           // Glossy candy reflection
-  clearcoatRoughness: 0.02,
-  ior: 1.48,
-  sheen: 0.7,
+  clearcoat: 1.0,
+  clearcoatRoughness: 0.06,
+  ior: 1.45,
+  sheen: 0.6,
   sheenColor: new THREE.Color(0xd6fff5),
-  sheenRoughness: 0.1,
-  depthWrite: true
+  sheenRoughness: 0.15,
+  depthWrite: false
 });
+
+jellyMat.onBeforeCompile = (shader) => {
+  shader.uniforms.uTouchPos = jellyUniforms.uTouchPos;
+  shader.uniforms.uTouchPower = jellyUniforms.uTouchPower;
+  shader.uniforms.uTime = jellyUniforms.uTime;
+
+  shader.vertexShader = `
+    uniform vec3 uTouchPos[3];
+    uniform float uTouchPower[3];
+    uniform float uTime;
+  ` + shader.vertexShader;
+
+  shader.vertexShader = shader.vertexShader.replace(
+    '#include <begin_vertex>',
+    `
+    #include <begin_vertex>
+    for (int i = 0; i < 3; i++) {
+      float pwr = uTouchPower[i];
+      if (pwr > 0.001) {
+        float d = distance(transformed, uTouchPos[i]);
+        float indent = exp(-d * d * 4.2) * pwr;
+        transformed -= normalize(transformed + vec3(0.0001)) * indent * 0.34;
+        float ripple = sin(d * 14.0 - uTime * 16.0) * exp(-d * 3.2) * pwr * 0.045;
+        transformed += normal * ripple;
+      }
+    }
+    float microWave = sin(transformed.x * 5.0 + uTime * 3.8) * cos(transformed.y * 5.0 + uTime * 3.2) * 0.008;
+    transformed += normal * microWave;
+    `
+  );
+};
 
 const slimeBody = new THREE.Mesh(bodyGeo, jellyMat);
 slimeBody.renderOrder = 2;
 slimeGroup.add(slimeBody);
+
+// ==========================================
+// Phase 1: 3D Inner Parts (Procedural Star, Heart, Marble, Pearl, Cube, Lemon, Clover, Crown)
+// Rolling inside slime with physics & collision clinks
+// ==========================================
+const innerPartsGroup = new THREE.Group();
+slimeGroup.add(innerPartsGroup);
+
+function buildPartGeometry(type) {
+  if (type === 'star') {
+    const shape = new THREE.Shape();
+    const outer = 0.14;
+    const inner = 0.068;
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? outer : inner;
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+      const x = Math.cos(a) * r;
+      const y = Math.sin(a) * r;
+      if (i === 0) shape.moveTo(x, y);
+      else shape.lineTo(x, y);
+    }
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.045, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 2 });
+    geo.center();
+    return geo;
+  }
+  if (type === 'heart') {
+    const shape = new THREE.Shape();
+    shape.moveTo(0, -0.10);
+    shape.bezierCurveTo(0.12, -0.02, 0.16, 0.10, 0.07, 0.13);
+    shape.bezierCurveTo(0.02, 0.14, 0, 0.08, 0, 0.06);
+    shape.bezierCurveTo(0, 0.08, -0.02, 0.14, -0.07, 0.13);
+    shape.bezierCurveTo(-0.16, 0.10, -0.12, -0.02, 0, -0.10);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.045, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 2 });
+    geo.center();
+    return geo;
+  }
+  if (type === 'cube') {
+    return new THREE.BoxGeometry(0.17, 0.17, 0.17);
+  }
+  if (type === 'lemon') {
+    return new THREE.CylinderGeometry(0.13, 0.13, 0.045, 16);
+  }
+  if (type === 'clover') {
+    return new THREE.TorusKnotGeometry(0.08, 0.032, 36, 8, 2, 3);
+  }
+  if (type === 'crown') {
+    return new THREE.OctahedronGeometry(0.135, 0);
+  }
+  if (type === 'marble') {
+    return new THREE.SphereGeometry(0.13, 20, 16);
+  }
+  // pearl default
+  return new THREE.SphereGeometry(0.11, 18, 14);
+}
+
+const partGeoCache = {};
+const partMatCache = {};
+
+function getPartMesh(type) {
+  if (!partGeoCache[type]) {
+    partGeoCache[type] = buildPartGeometry(type);
+  }
+  if (!partMatCache[type]) {
+    const info = SLIME_PARTS.find((p) => p.id === type) || SLIME_PARTS[0];
+    const isMarble = type === 'marble';
+    partMatCache[type] = new THREE.MeshPhysicalMaterial({
+      color: info.color,
+      roughness: isMarble ? 0.05 : 0.22,
+      metalness: type === 'crown' ? 0.45 : 0.05,
+      clearcoat: 1.0,
+      transparent: isMarble,
+      opacity: isMarble ? 0.82 : 1.0
+    });
+  }
+  const mesh = new THREE.Mesh(partGeoCache[type], partMatCache[type]);
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
+let activePartPhysics = [];
+
+function rebuildInnerParts(partTypes = [], baseType = 'clear') {
+  while (innerPartsGroup.children.length > 0) {
+    innerPartsGroup.remove(innerPartsGroup.children[0]);
+  }
+  activePartPhysics = [];
+
+  const list = partTypes.length > 0 ? partTypes : ['star', 'heart', 'pearl'];
+  // Crunchy base multiplies part density for rich crunchy visual
+  const multiplier = baseType === 'crunchy' ? 4 : 2;
+  const expanded = [];
+  for (let m = 0; m < multiplier; m++) {
+    expanded.push(...list);
+  }
+
+  expanded.slice(0, 16).forEach((type, idx) => {
+    const mesh = getPartMesh(type);
+    const angle = (idx / expanded.length) * Math.PI * 2;
+    const r = 0.22 + (idx % 3) * 0.16;
+    const p = new THREE.Vector3(
+      Math.cos(angle) * r,
+      (Math.random() - 0.5) * 0.45,
+      Math.sin(angle) * r * 0.65 - 0.1
+    );
+    const v = new THREE.Vector3(
+      (Math.random() - 0.5) * 0.8,
+      (Math.random() - 0.5) * 0.8,
+      (Math.random() - 0.5) * 0.8
+    );
+    mesh.position.copy(p);
+    mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    innerPartsGroup.add(mesh);
+    activePartPhysics.push({ mesh, p, v, type });
+  });
+}
+
+function applySlimeAppearance(baseId, colorHex, partsList) {
+  const col = new THREE.Color(colorHex || '#3af0c6');
+  jellyMat.color.copy(col);
+  jellyMat.emissive.copy(col).multiplyScalar(0.35);
+
+  if (baseId === 'clear') {
+    jellyMat.opacity = 0.76;
+    jellyMat.roughness = 0.04;
+    jellyMat.clearcoat = 1.0;
+    jellyMat.sheen = 0.3;
+    jellyMat.depthWrite = false;
+  } else if (baseId === 'butter') {
+    jellyMat.opacity = 0.96;
+    jellyMat.roughness = 0.52;
+    jellyMat.clearcoat = 0.25;
+    jellyMat.sheen = 1.0;
+    jellyMat.depthWrite = true;
+  } else if (baseId === 'crunchy') {
+    jellyMat.opacity = 0.82;
+    jellyMat.roughness = 0.32;
+    jellyMat.clearcoat = 0.85;
+    jellyMat.sheen = 0.5;
+    jellyMat.depthWrite = false;
+  } else {
+    // glossy
+    jellyMat.opacity = 0.88;
+    jellyMat.roughness = 0.06;
+    jellyMat.clearcoat = 1.0;
+    jellyMat.sheen = 0.75;
+    jellyMat.depthWrite = false;
+  }
+  jellyMat.needsUpdate = true;
+  rebuildInnerParts(partsList, baseId);
+}
 
 // Pure Chubby Mochi Slime (No protruding side stumps)
 const armL = new THREE.Group();
@@ -1065,14 +1281,46 @@ if (btnAuto) {
 }
 
 // ==========================================
-// 5. Pointer Grab & Throw Interaction (Fidget Toy)
+// 5. Pointer Grab, Vertex Indent, ASMR & Emotional Detox Dissolve
 // ==========================================
+let saveState = loadSave();
+asmrAudio.setSoundOn(saveState.soundOn);
+applySlimeAppearance(saveState.currentBase, saveState.currentColor, saveState.currentParts);
+
+const soundIcon = document.getElementById('sound-icon');
+const btnSoundToggle = document.getElementById('btn-sound-toggle');
+function syncSoundIcon() {
+  if (soundIcon) soundIcon.textContent = saveState.soundOn ? '🔊' : '🔇';
+}
+syncSoundIcon();
+
+if (btnSoundToggle) {
+  btnSoundToggle.addEventListener('click', () => {
+    saveState = updateSave((s) => {
+      s.soundOn = !s.soundOn;
+      return s;
+    });
+    asmrAudio.init();
+    asmrAudio.setSoundOn(saveState.soundOn);
+    syncSoundIcon();
+    showToast(saveState.soundOn ? 'ASMR 사운드가 켜졌어요 🔊' : 'ASMR 사운드가 꺼졌어요 🔇');
+  });
+}
+
 const raycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2();
 let isDragging = false;
 let dragOffset = new THREE.Vector2();
 let prevPointerWorld = new THREE.Vector2();
 let pointerVel = new THREE.Vector2();
+let activeTouchLocal = new THREE.Vector3();
+
+// Phase 3: Emotional Detox State (Memory only — never saved to localStorage or server)
+let isDetoxActive = false;
+let currentDetoxRawText = '';
+let detoxCharElements = [];
+const elDetoxOverlay = document.getElementById('detox-overlay');
+const elDetoxCharsWrap = document.getElementById('detox-chars-wrap');
 
 function clientToWorld(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
@@ -1084,7 +1332,47 @@ function clientToWorld(clientX, clientY) {
   return camera.position.clone().add(dir.multiplyScalar(dist));
 }
 
+function triggerDetoxMeltNear(clientX, clientY) {
+  if (!isDetoxActive || detoxCharElements.length === 0) return;
+  let remaining = 0;
+
+  detoxCharElements.forEach((item) => {
+    if (item.melted) return;
+    const rect = item.el.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const dist = Math.hypot(clientX - cx, clientY - cy);
+
+    if (dist < 105) {
+      item.melted = true;
+      const delay = Math.min(450, Math.round((dist / 105) * 420));
+      setTimeout(() => {
+        item.el.classList.add('dissolving');
+        asmrAudio.playPartClink(1.15);
+      }, delay);
+    } else {
+      remaining++;
+    }
+  });
+
+  if (remaining === 0 && detoxCharElements.every((c) => c.melted)) {
+    isDetoxActive = false;
+    setTimeout(() => {
+      if (elDetoxOverlay) elDetoxOverlay.classList.remove('active');
+      showToast('속마음이 말랑이 속으로 사르르 스며들었어요 ✨');
+      setSpeech('내가 나쁜 기분 다 꿀꺽 삼켰어! 이제 개운하지? 🫧');
+      asmrAudio.playUnlockChime();
+      openCardResultModal({
+        mode: 'detox',
+        detoxText: currentDetoxRawText
+      });
+      currentDetoxRawText = '';
+    }, 850);
+  }
+}
+
 canvas.addEventListener('pointerdown', (e) => {
+  asmrAudio.init();
   const rect = canvas.getBoundingClientRect();
   pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
   pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1105,12 +1393,35 @@ canvas.addEventListener('pointerdown', (e) => {
     dragOffset.set(state.x - worldPt.x, state.y - worldPt.y);
     prevPointerWorld.set(worldPt.x, worldPt.y);
     pointerVel.set(0, 0);
-    applySquash(1.28);
+    applySquash(1.25);
     setMoodStatus('grabbed');
     setSpeech(pick(I18N[currentLang].lines.grab));
     spawnParticle('bubble');
 
-    // Tactile Vibration on Mobile
+    // Vertex shader local touch indentation
+    if (hits.length > 0) {
+      activeTouchLocal.copy(hits[0].point);
+      slimeBody.worldToLocal(activeTouchLocal);
+    } else {
+      activeTouchLocal.set(0, 0.1, 1.0);
+    }
+    jellyUniforms.uTouchPos.value[0].copy(activeTouchLocal);
+    touchTargetPower[0] = 1.0;
+
+    // ASMR Press sound & Crunch sound
+    asmrAudio.playPress(0.75);
+    if (saveState.currentBase === 'crunchy') {
+      asmrAudio.playCrunch();
+    }
+
+    // Push inner parts outward from touch point
+    activePartPhysics.forEach((pt) => {
+      const diff = pt.p.clone().sub(activeTouchLocal);
+      const d = Math.max(0.12, diff.length());
+      pt.v.add(diff.normalize().multiplyScalar(1.35 / d));
+    });
+
+    triggerDetoxMeltNear(e.clientX, e.clientY);
     if (navigator.vibrate) navigator.vibrate(25);
   }
 });
@@ -1118,8 +1429,15 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   if (!isDragging) return;
   const worldPt = clientToWorld(e.clientX, e.clientY);
-  const nx = THREE.MathUtils.clamp(worldPt.x + dragOffset.x, -bounds.halfW, bounds.halfW);
-  const ny = THREE.MathUtils.clamp(worldPt.y + dragOffset.y, bounds.floorY, bounds.ceilY);
+
+  // If detox is active, keep slime centered while rubbing letters off
+  const moveFactor = isDetoxActive ? 0.18 : 1.0;
+  const nx = THREE.MathUtils.clamp((worldPt.x + dragOffset.x) * moveFactor, -bounds.halfW, bounds.halfW);
+  const ny = THREE.MathUtils.clamp(
+    isDetoxActive ? bounds.floorY + 0.15 : worldPt.y + dragOffset.y,
+    bounds.floorY,
+    bounds.ceilY
+  );
 
   const speedX = (worldPt.x - prevPointerWorld.x) * 35;
   const speedY = (worldPt.y - prevPointerWorld.y) * 35;
@@ -1130,35 +1448,56 @@ canvas.addEventListener('pointermove', (e) => {
   state.y = ny;
   state.rotZ = THREE.MathUtils.clamp(-pointerVel.x * 0.04, -0.45, 0.45);
 
-  // Dynamic Fidget Stretch based on speed!
+  // Update vertex indentation point
+  const rect = canvas.getBoundingClientRect();
+  pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointerNDC, camera);
+  const hits = raycaster.intersectObject(slimeBody, false);
+  if (hits.length > 0) {
+    activeTouchLocal.copy(hits[0].point);
+    slimeBody.worldToLocal(activeTouchLocal);
+    jellyUniforms.uTouchPos.value[0].lerp(activeTouchLocal, 0.45);
+    touchTargetPower[0] = 1.05;
+  }
+
   const speed = pointerVel.length();
+  asmrAudio.updateStretch(Math.min(1, speed / 22));
+  if (saveState.currentBase === 'crunchy' && speed > 3.5 && Math.random() < 0.45) {
+    asmrAudio.playCrunch();
+  }
+
   if (speed > 8) {
     state.sy = THREE.MathUtils.clamp(1.15 + speed * 0.025, 0.8, 1.48);
     state.sx = 1 / Math.sqrt(state.sy);
     if (Math.random() < 0.15) spawnParticle('bubble');
   }
+
+  triggerDetoxMeltNear(e.clientX, e.clientY);
 });
 
 function releaseSlime(e) {
   if (!isDragging) return;
   isDragging = false;
+  touchTargetPower[0] = 0.0;
+  asmrAudio.stopStretch();
+
   canvas.classList.remove('grabbing');
   if (e && canvas.hasPointerCapture(e.pointerId)) {
     canvas.releasePointerCapture(e.pointerId);
   }
 
   const speed = pointerVel.length();
-  if (speed < 1.5) {
-    // Gentle tap / poke interaction: dreamy 3-burst of pastel bubble, star, heart!
+  if (speed < 1.5 || isDetoxActive) {
     state.action = 'idle';
     applySquash(0.68);
+    asmrAudio.playPress(0.45);
     spawnParticle('heart');
     setTimeout(() => spawnParticle('star'), 80);
     setTimeout(() => spawnParticle('bubble'), 160);
     setSpeech(pick(['간지러워~ 탱글!', '헤헤 기분 좋다!', '말랑말랑하지?']));
     if (navigator.vibrate) navigator.vibrate([15, 10, 20]);
   } else {
-    // Powerful Toss & Splat!
     state.action = 'fall';
     state.vx = THREE.MathUtils.clamp(pointerVel.x, -7.5, 7.5);
     state.vy = THREE.MathUtils.clamp(pointerVel.y, -5, 8.5);
@@ -1384,8 +1723,49 @@ function animate(now) {
     state.sz = state.sx;
   }
 
-  // Apply transforms (Scaled to cute, petite companion size)
-  const COMPACT_SCALE = 0.50;
+  // Phase 1: Vertex Shader Touch Indentation Spring Recovery (stiffness 120, damping 8)
+  jellyUniforms.uTime.value = t;
+  for (let i = 0; i < 3; i++) {
+    const cur = jellyUniforms.uTouchPower.value[i];
+    const tgt = touchTargetPower[i];
+    touchVelocity[i] += ((tgt - cur) * 120 - touchVelocity[i] * 8) * dt;
+    jellyUniforms.uTouchPower.value[i] = Math.max(0, Math.min(1.4, cur + touchVelocity[i] * dt));
+  }
+
+  // Phase 1: Inner 3D Parts Physics (Gravity, Drag, Sphere boundary bounce & Quaternion roll)
+  const maxR = 0.68;
+  for (let i = 0; i < activePartPhysics.length; i++) {
+    const pt = activePartPhysics[i];
+    // Gentle buoyancy + inertia from slime velocity
+    pt.v.y -= 1.65 * dt;
+    pt.v.x -= state.vx * 0.25 * dt;
+    pt.v.y -= state.vy * 0.25 * dt;
+    pt.p.addScaledVector(pt.v, dt);
+    pt.v.multiplyScalar(0.955);
+
+    const len = pt.p.length();
+    if (len > maxR) {
+      const normal = pt.p.clone().normalize();
+      pt.p.copy(normal.multiplyScalar(maxR));
+      const dot = pt.v.dot(normal);
+      if (dot > 0) {
+        pt.v.addScaledVector(normal, -1.35 * dot);
+        if (dot > 0.85 && Math.random() < 0.28) {
+          asmrAudio.playPartClink();
+        }
+      }
+    }
+
+    pt.mesh.position.copy(pt.p);
+    const spd = pt.v.length();
+    if (spd > 0.02) {
+      pt.mesh.rotation.x += pt.v.y * dt * 2.4;
+      pt.mesh.rotation.y += pt.v.x * dt * 2.4;
+    }
+  }
+
+  // Apply transforms (Scaled to cute, petite companion size; slightly larger in AR mode)
+  const COMPACT_SCALE = isArModeActive ? 0.62 : 0.50;
   state.rotY = THREE.MathUtils.lerp(state.rotY, state.targetRotY, dt * 6);
   slimeGroup.position.set(state.x, state.y, 0);
   slimeGroup.rotation.set(0, state.rotY, state.rotZ);
@@ -1396,11 +1776,667 @@ function animate(now) {
   const shadowScale = Math.max(0.16, 0.40 - heightAboveFloor * 0.14) * state.sx;
   shadowMesh.position.set(state.x, bounds.floorY - 0.42, -0.1);
   shadowMesh.scale.set(shadowScale, shadowScale * 0.3, 1);
-  shadowMesh.material.opacity = Math.max(0.02, 0.12 - heightAboveFloor * 0.04);
+  shadowMesh.material.opacity = Math.max(0.02, (isArModeActive ? 0.26 : 0.12) - heightAboveFloor * 0.04);
 
   renderer.render(scene, camera);
 }
 
+// ==========================================
+// 7. Phase 1 & 2: Slime Craft Modal (Base, Color, Parts & Recipe Unlock)
+// ==========================================
+const craftModal = document.getElementById('craft-modal');
+const btnOpenCraft = document.getElementById('btn-open-craft');
+const btnCloseCraftModal = document.getElementById('btn-close-craft-modal');
+const craftBaseList = document.getElementById('craft-base-list');
+const craftColorList = document.getElementById('craft-color-list');
+const craftPartsList = document.getElementById('craft-parts-list');
+const selectedPartsTray = document.getElementById('selected-parts-tray');
+const btnClearParts = document.getElementById('btn-clear-parts');
+const btnConfirmCraft = document.getElementById('btn-confirm-craft');
+const collectionProgressBadge = document.getElementById('collection-progress-badge');
+
+let draftBase = saveState.currentBase;
+let draftColor = saveState.currentColor;
+let draftParts = [...saveState.currentParts];
+
+function updateCollectionBadge() {
+  if (collectionProgressBadge) {
+    collectionProgressBadge.textContent = `${saveState.unlockedRecipes.length}/${RECIPES.length}`;
+  }
+}
+updateCollectionBadge();
+
+function renderCraftModalUI() {
+  if (craftBaseList) {
+    craftBaseList.innerHTML = '';
+    SLIME_BASES.forEach((b) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `craft-base-btn ${draftBase === b.id ? 'active' : ''}`;
+      btn.innerHTML = `
+        <span class="craft-base-icon">${b.icon}</span>
+        <div>
+          <div class="craft-base-title">${b.name}</div>
+          <div class="craft-base-desc">${b.desc}</div>
+        </div>
+      `;
+      btn.addEventListener('click', () => {
+        draftBase = b.id;
+        applySlimeAppearance(draftBase, draftColor, draftParts);
+        asmrAudio.playPress(0.6);
+        renderCraftModalUI();
+      });
+      craftBaseList.appendChild(btn);
+    });
+  }
+
+  if (craftColorList) {
+    craftColorList.innerHTML = '';
+    SLIME_COLORS.forEach((c) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `color-swatch-btn ${draftColor.toLowerCase() === c.hex.toLowerCase() ? 'active' : ''}`;
+      btn.style.backgroundColor = c.hex;
+      btn.title = c.name;
+      btn.addEventListener('click', () => {
+        draftColor = c.hex;
+        applySlimeAppearance(draftBase, draftColor, draftParts);
+        asmrAudio.playPartClink(1.1);
+        renderCraftModalUI();
+      });
+      craftColorList.appendChild(btn);
+    });
+  }
+
+  if (selectedPartsTray) {
+    selectedPartsTray.innerHTML = '';
+    if (draftParts.length === 0) {
+      selectedPartsTray.innerHTML = `<span class="tray-empty-hint">아래 파츠를 눌러 최대 3개를 넣어주세요!</span>`;
+    } else {
+      draftParts.forEach((pId, idx) => {
+        const info = SLIME_PARTS.find((p) => p.id === pId) || SLIME_PARTS[0];
+        const chip = document.createElement('span');
+        chip.className = 'tray-slot';
+        chip.innerHTML = `${info.icon} ${info.name} ✕`;
+        chip.addEventListener('click', () => {
+          draftParts.splice(idx, 1);
+          applySlimeAppearance(draftBase, draftColor, draftParts);
+          renderCraftModalUI();
+        });
+        selectedPartsTray.appendChild(chip);
+      });
+    }
+  }
+
+  if (craftPartsList) {
+    craftPartsList.innerHTML = '';
+    SLIME_PARTS.forEach((p) => {
+      const isOwned = saveState.ownedParts.includes(p.id);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'part-pick-btn';
+      btn.disabled = !isOwned || draftParts.length >= 3;
+      btn.innerHTML = isOwned ? `${p.icon} ${p.name}` : `🔒 ${p.name} (미션보상)`;
+      btn.addEventListener('click', () => {
+        if (draftParts.length < 3) {
+          draftParts.push(p.id);
+          applySlimeAppearance(draftBase, draftColor, draftParts);
+          asmrAudio.playPartClink(1.2);
+          renderCraftModalUI();
+        }
+      });
+      craftPartsList.appendChild(btn);
+    });
+  }
+}
+
+if (btnOpenCraft) {
+  btnOpenCraft.addEventListener('click', () => {
+    draftBase = saveState.currentBase;
+    draftColor = saveState.currentColor;
+    draftParts = [...saveState.currentParts];
+    renderCraftModalUI();
+    craftModal.classList.add('show');
+  });
+}
+
+if (btnCloseCraftModal) {
+  btnCloseCraftModal.addEventListener('click', () => craftModal.classList.remove('show'));
+}
+
+if (btnClearParts) {
+  btnClearParts.addEventListener('click', () => {
+    draftParts = [];
+    applySlimeAppearance(draftBase, draftColor, draftParts);
+    renderCraftModalUI();
+  });
+}
+
+if (btnConfirmCraft) {
+  btnConfirmCraft.addEventListener('click', () => {
+    if (draftParts.length === 0) {
+      draftParts = ['star'];
+    }
+    const comboKey = makeComboKey(draftBase, draftColor, draftParts);
+    const matchedRecipe = RECIPES.find(
+      (r) => makeComboKey(r.base, r.color, r.parts) === comboKey
+    );
+
+    let isNewUnlock = false;
+    let isAlreadyKnown = false;
+
+    saveState = updateSave((s) => {
+      s.currentBase = draftBase;
+      s.currentColor = draftColor;
+      s.currentParts = [...draftParts];
+      if (!s.triedCombos.includes(comboKey)) {
+        s.triedCombos.push(comboKey);
+      }
+      if (matchedRecipe) {
+        if (s.unlockedRecipes.includes(matchedRecipe.id)) {
+          isAlreadyKnown = true;
+        } else {
+          s.unlockedRecipes.push(matchedRecipe.id);
+          isNewUnlock = true;
+        }
+      }
+      return s;
+    });
+
+    applySlimeAppearance(saveState.currentBase, saveState.currentColor, saveState.currentParts);
+    updateCollectionBadge();
+    craftModal.classList.remove('show');
+    applySquash(1.32);
+
+    if (isNewUnlock && matchedRecipe) {
+      asmrAudio.playUnlockChime();
+      spawnParticle('star');
+      spawnParticle('heart');
+      showToast(`🎉 새 레시피 발견! [${matchedRecipe.icon} ${matchedRecipe.name}]`);
+      setSpeech(`우와! 숨은 레시피 [${matchedRecipe.name}] 도감이 열렸어! ✨`);
+    } else if (isAlreadyKnown && matchedRecipe) {
+      asmrAudio.playPress(0.7);
+      showToast(`✨ 이미 아는 조합이에요: [${matchedRecipe.name}]`);
+      setSpeech(`[${matchedRecipe.name}] 변신 완료! 탱글~`);
+    } else {
+      asmrAudio.playPress(0.7);
+      showToast('나만의 커스텀 말랑이가 완성되었어요! 🫧');
+      setSpeech('새로운 질감이랑 파츠 너무 마음에 들어! 만져봐~');
+    }
+  });
+}
+
+// ==========================================
+// 8. Phase 2: Recipe Collection Book & Daily Order Mission
+// ==========================================
+const collectionModal = document.getElementById('collection-modal');
+const btnOpenCollection = document.getElementById('btn-open-collection');
+const btnCloseCollectionModal = document.getElementById('btn-close-collection-modal');
+const tabBtnRecipes = document.getElementById('tab-btn-recipes');
+const tabBtnMission = document.getElementById('tab-btn-mission');
+const panelRecipes = document.getElementById('panel-recipes');
+const panelMission = document.getElementById('panel-mission');
+const recipeCountLabel = document.getElementById('recipe-count-label');
+const dailyHintBox = document.getElementById('daily-hint-box');
+const recipeGrid = document.getElementById('recipe-grid');
+
+const streakCountText = document.getElementById('streak-count-text');
+const missionGuestAvatar = document.getElementById('mission-guest-avatar');
+const missionGuestName = document.getElementById('mission-guest-name');
+const missionDateText = document.getElementById('mission-date-text');
+const missionSpeechText = document.getElementById('mission-speech-text');
+const missionConditions = document.getElementById('mission-conditions');
+const btnDeliverOrder = document.getElementById('btn-deliver-order');
+
+function renderCollectionAndMission() {
+  saveState = loadSave();
+  const todayStr = getTodayStr();
+
+  // 1. Recipes Grid
+  if (recipeCountLabel) {
+    recipeCountLabel.textContent = `${saveState.unlockedRecipes.length} / ${RECIPES.length}`;
+  }
+  const hintRecipe = getTodayHintRecipe(todayStr, saveState.unlockedRecipes);
+  if (dailyHintBox && hintRecipe) {
+    dailyHintBox.textContent = `💡 오늘의 힌트: ${hintRecipe.hint}`;
+  }
+
+  if (recipeGrid) {
+    recipeGrid.innerHTML = '';
+    RECIPES.forEach((r) => {
+      const unlocked = saveState.unlockedRecipes.includes(r.id);
+      const baseObj = SLIME_BASES.find((b) => b.id === r.base);
+      const colorObj = SLIME_COLORS.find((c) => c.hex.toLowerCase() === r.color.toLowerCase());
+      const partsNames = r.parts
+        .map((pid) => (SLIME_PARTS.find((p) => p.id === pid) || {}).icon || pid)
+        .join(' ');
+
+      const card = document.createElement('div');
+      card.className = `recipe-card ${unlocked ? 'unlocked' : 'locked'}`;
+      card.innerHTML = `
+        <div class="recipe-top">
+          <span class="recipe-icon">${r.icon}</span>
+          <span class="recipe-name">${unlocked ? r.name : '??? (미발견)'}</span>
+        </div>
+        <div class="recipe-meta">
+          ${unlocked ? `${baseObj ? baseObj.name : r.base} · ${colorObj ? colorObj.name : r.color}<br/>파츠: ${partsNames}` : r.hint}
+        </div>
+      `;
+      if (unlocked) {
+        card.title = '클릭하면 이 레시피로 바로 변신합니다';
+        card.addEventListener('click', () => {
+          saveState = updateSave((s) => {
+            s.currentBase = r.base;
+            s.currentColor = r.color;
+            s.currentParts = [...r.parts];
+            return s;
+          });
+          applySlimeAppearance(r.base, r.color, r.parts);
+          collectionModal.classList.remove('show');
+          showToast(`[${r.icon} ${r.name}] 레시피를 적용했어요!`);
+        });
+      }
+      recipeGrid.appendChild(card);
+    });
+  }
+
+  // 2. Daily Customer Order Mission
+  const todayOrder = getTodayOrder(todayStr);
+  const streak = getStreakCount(saveState.stamps);
+  if (streakCountText) streakCountText.textContent = `${streak}일째 (총 ${saveState.stamps.length}회)`;
+  if (missionGuestAvatar) missionGuestAvatar.textContent = todayOrder.avatar;
+  if (missionGuestName) missionGuestName.textContent = todayOrder.guest;
+  if (missionDateText) missionDateText.textContent = `${todayStr} 오늘의 의뢰`;
+  if (missionSpeechText) missionSpeechText.textContent = `"${todayOrder.text}"`;
+
+  if (missionConditions) {
+    missionConditions.innerHTML = '';
+    if (todayOrder.need.base) {
+      const b = SLIME_BASES.find((x) => x.id === todayOrder.need.base);
+      missionConditions.innerHTML += `<span class="cond-chip">질감: ${b ? b.name : todayOrder.need.base}</span>`;
+    }
+    if (todayOrder.need.color) {
+      const c = SLIME_COLORS.find((x) => x.hex.toLowerCase() === todayOrder.need.color.toLowerCase());
+      missionConditions.innerHTML += `<span class="cond-chip">컬러: ${c ? c.name : todayOrder.need.color}</span>`;
+    }
+    if (todayOrder.need.parts) {
+      const pText = todayOrder.need.parts
+        .map((pid) => {
+          const p = SLIME_PARTS.find((x) => x.id === pid);
+          return p ? `${p.icon}${p.name}` : pid;
+        })
+        .join(', ');
+      missionConditions.innerHTML += `<span class="cond-chip">필수 파츠: ${pText} 포함</span>`;
+    }
+  }
+
+  const alreadyDeliveredToday = saveState.lastOrderDate === todayStr;
+  if (btnDeliverOrder) {
+    btnDeliverOrder.disabled = alreadyDeliveredToday;
+    btnDeliverOrder.textContent = alreadyDeliveredToday
+      ? '✅ 오늘의 주문 납품 완료!'
+      : '🎁 지금 말랑이로 납품하기';
+  }
+}
+
+if (btnOpenCollection) {
+  btnOpenCollection.addEventListener('click', () => {
+    renderCollectionAndMission();
+    collectionModal.classList.add('show');
+  });
+}
+
+if (btnCloseCollectionModal) {
+  btnCloseCollectionModal.addEventListener('click', () => collectionModal.classList.remove('show'));
+}
+
+if (tabBtnRecipes && tabBtnMission) {
+  tabBtnRecipes.addEventListener('click', () => {
+    tabBtnRecipes.classList.add('active');
+    tabBtnMission.classList.remove('active');
+    panelRecipes.classList.remove('hidden');
+    panelMission.classList.add('hidden');
+  });
+  tabBtnMission.addEventListener('click', () => {
+    tabBtnMission.classList.add('active');
+    tabBtnRecipes.classList.remove('active');
+    panelMission.classList.remove('hidden');
+    panelRecipes.classList.add('hidden');
+  });
+}
+
+if (btnDeliverOrder) {
+  btnDeliverOrder.addEventListener('click', () => {
+    const todayStr = getTodayStr();
+    const order = getTodayOrder(todayStr);
+
+    if (saveState.lastOrderDate === todayStr) {
+      showToast('오늘은 이미 납품을 완료했어요!');
+      return;
+    }
+
+    const need = order.need;
+    if (need.base && saveState.currentBase !== need.base) {
+      const b = SLIME_BASES.find((x) => x.id === need.base);
+      showToast(`질감을 [${b ? b.name : need.base}](으)로 먼저 맞춰주세요! 🧪`);
+      return;
+    }
+    if (need.color && saveState.currentColor.toLowerCase() !== need.color.toLowerCase()) {
+      const c = SLIME_COLORS.find((x) => x.hex.toLowerCase() === need.color.toLowerCase());
+      showToast(`컬러를 [${c ? c.name : need.color}](으)로 먼저 맞춰주세요! 🎨`);
+      return;
+    }
+    if (need.parts && !need.parts.every((pid) => saveState.currentParts.includes(pid))) {
+      showToast('손님이 요청한 필수 파츠가 빠져 있어요! 🧪');
+      return;
+    }
+
+    const rewardInfo = SLIME_PARTS.find((p) => p.id === order.rewardPart);
+    saveState = updateSave((s) => {
+      s.lastOrderDate = todayStr;
+      if (!s.stamps.includes(todayStr)) s.stamps.push(todayStr);
+      if (order.rewardPart && !s.ownedParts.includes(order.rewardPart)) {
+        s.ownedParts.push(order.rewardPart);
+      }
+      return s;
+    });
+
+    asmrAudio.playUnlockChime();
+    renderCollectionAndMission();
+    const streak = getStreakCount(saveState.stamps);
+    const rewardMsg = rewardInfo ? `보상 파츠 [${rewardInfo.icon}${rewardInfo.name}] 획득!` : '';
+    showToast(`🎉 납품 성공! 스탬프 쾅! (${streak}일 연속) ${rewardMsg}`);
+    setSpeech(`오늘의 손님 의뢰 성공! ${rewardMsg} 고마워~ 💖`);
+  });
+}
+
+// ==========================================
+// 9. Phase 3: Emotional Detox + 1080x1080 Card + Once-a-Day Fortune Prescription
+// ==========================================
+const detoxModal = document.getElementById('detox-modal');
+const btnOpenDetox = document.getElementById('btn-open-detox');
+const btnCloseDetoxModal = document.getElementById('btn-close-detox-modal');
+const inputDetoxText = document.getElementById('input-detox-text');
+const btnStartDetox = document.getElementById('btn-start-detox');
+
+const cardResultModal = document.getElementById('card-result-modal');
+const btnCloseCardResult = document.getElementById('btn-close-card-result');
+const cardPreviewImg = document.getElementById('card-preview-img');
+const btnShareDownloadCard = document.getElementById('btn-share-download-card');
+const btnQuoteCard = document.getElementById('btn-quote-card');
+
+const fortuneBox = document.getElementById('fortune-prescription-box');
+const fortuneBadge = document.getElementById('fortune-badge');
+const fortuneMsg = document.getElementById('fortune-msg');
+const btnFortuneCta = document.getElementById('btn-fortune-cta');
+
+let latestCardCanvas = null;
+
+if (btnOpenDetox) {
+  btnOpenDetox.addEventListener('click', () => {
+    if (inputDetoxText) inputDetoxText.value = '';
+    detoxModal.classList.add('show');
+    setTimeout(() => inputDetoxText && inputDetoxText.focus(), 100);
+  });
+}
+
+if (btnCloseDetoxModal) {
+  btnCloseDetoxModal.addEventListener('click', () => detoxModal.classList.remove('show'));
+}
+
+if (btnStartDetox) {
+  btnStartDetox.addEventListener('click', () => {
+    const raw = (inputDetoxText ? inputDetoxText.value : '').trim();
+    if (!raw) {
+      showToast('털어내고 싶은 한 줄을 적어주세요!');
+      return;
+    }
+    currentDetoxRawText = raw;
+    inputDetoxText.value = ''; // Immediately wipe input DOM value
+    detoxModal.classList.remove('show');
+
+    // Place characters on slime front overlay
+    if (elDetoxCharsWrap && elDetoxOverlay) {
+      elDetoxCharsWrap.innerHTML = '';
+      detoxCharElements = [];
+      Array.from(raw).forEach((ch) => {
+        if (ch === ' ') {
+          const sp = document.createElement('span');
+          sp.style.width = '8px';
+          elDetoxCharsWrap.appendChild(sp);
+          return;
+        }
+        const span = document.createElement('span');
+        span.className = 'detox-char';
+        span.textContent = ch;
+        elDetoxCharsWrap.appendChild(span);
+        detoxCharElements.push({ el: span, melted: false });
+      });
+      isDetoxActive = true;
+      state.x = 0;
+      state.y = bounds.floorY;
+      elDetoxOverlay.classList.add('active');
+      setSpeech('내 몸 위의 글자를 손가락으로 꾹꾹 문질러서 녹여버려! 🫧');
+    }
+  });
+}
+
+function openCardResultModal({ mode = 'quote', detoxText = '' } = {}) {
+  // Temporarily pose slime dead-center and close-up so the card portrait is huge, adorable & crystal-clear!
+  const prevPos = slimeGroup.position.clone();
+  const prevRot = slimeGroup.rotation.clone();
+  const prevScale = slimeGroup.scale.clone();
+  const prevShadowPos = shadowMesh.position.clone();
+  const prevShadowScale = shadowMesh.scale.clone();
+
+  setFace('normal');
+  slimeGroup.position.set(0, -0.08, 0);
+  slimeGroup.rotation.set(0.04, 0, 0);
+  slimeGroup.scale.set(1.25, 1.20, 1.25);
+  shadowMesh.position.set(0, -1.15, -0.2);
+  shadowMesh.scale.set(1.05, 0.32, 1);
+
+  renderer.render(scene, camera);
+
+  const activeQuotes = I18N[currentLang].quotes;
+  const quoteStr = activeQuotes[quoteIdx % activeQuotes.length];
+  const mainQuote =
+    mode === 'detox'
+      ? '오늘 받은 스트레스, 말랑이가 한입에 꿀꺽 삼킴! 내일부터 행운 폭발 ✨'
+      : quoteStr;
+  const subBadge =
+    mode === 'detox' ? '스트레스 퇴치 행운 부적' : '오늘의 말랑이 행운 부적';
+
+  const comboKey = makeComboKey(saveState.currentBase, saveState.currentColor, saveState.currentParts);
+  const matchedRecipe = RECIPES.find((r) => makeComboKey(r.base, r.color, r.parts) === comboKey);
+  const baseObj = SLIME_BASES.find((b) => b.id === saveState.currentBase);
+  const colorObj = SLIME_COLORS.find((c) => c.hex.toLowerCase() === saveState.currentColor.toLowerCase());
+  const fallbackName = `✨ ${colorObj ? colorObj.name : '민트'} ${baseObj ? baseObj.name : '젤리'} 말랑이`;
+
+  latestCardCanvas = renderSquareCardCanvas({
+    glCanvas: canvas,
+    slimeColor: saveState.currentColor,
+    ddayTitle: customTitle,
+    ddayBadge: elDday ? elDday.textContent : 'D-DAY',
+    mainQuote,
+    subBadge,
+    recipeName: matchedRecipe ? `${matchedRecipe.icon} ${matchedRecipe.name}` : fallbackName
+  });
+
+  // Restore slime's live play position immediately
+  slimeGroup.position.copy(prevPos);
+  slimeGroup.rotation.copy(prevRot);
+  slimeGroup.scale.copy(prevScale);
+  shadowMesh.position.copy(prevShadowPos);
+  shadowMesh.scale.copy(prevShadowScale);
+  renderer.render(scene, camera);
+
+  if (cardPreviewImg && latestCardCanvas) {
+    cardPreviewImg.src = latestCardCanvas.toDataURL('image/png');
+  }
+
+  // ONCE-A-DAY Coupang Fortune Prescription Gate:
+  // Checks if today's fortune has already been shown. If not, shows it ONCE today and marks today consumed.
+  const canShowFortuneToday = checkAndConsumeDailyFortune(true);
+  if (fortuneBox) {
+    if (canShowFortuneToday) {
+      const fortune = pickFortunePrescription(detoxText, getTodayStr());
+      if (fortuneBadge) fortuneBadge.textContent = `${fortune.badge} (오늘의 1회 포춘쿠키)`;
+      if (fortuneMsg) fortuneMsg.textContent = fortune.message;
+      if (btnFortuneCta) {
+        btnFortuneCta.textContent = fortune.ctaText;
+        btnFortuneCta.href = fortune.url;
+      }
+      fortuneBox.classList.remove('hidden');
+    } else {
+      fortuneBox.classList.add('hidden');
+    }
+  }
+
+  if (cardResultModal) {
+    cardResultModal.classList.add('show');
+  }
+}
+
+if (btnQuoteCard) {
+  btnQuoteCard.addEventListener('click', () => {
+    openCardResultModal({ mode: 'quote' });
+  });
+}
+
+if (btnCloseCardResult) {
+  btnCloseCardResult.addEventListener('click', () => {
+    cardResultModal.classList.remove('show');
+  });
+}
+
+if (btnShareDownloadCard) {
+  btnShareDownloadCard.addEventListener('click', async () => {
+    if (!latestCardCanvas) return;
+    const res = await shareOrDownloadCardCanvas(latestCardCanvas, `mallang-${getTodayStr()}.png`);
+    if (res.ok) {
+      showToast(
+        res.method === 'share'
+          ? '공유 시트를 열었어요! 인스타·카톡으로 보내 보세요 ✨'
+          : '1080×1080 카드 PNG가 저장되었어요! 📸'
+      );
+    }
+  });
+}
+
+// ==========================================
+// 10. Phase 4: Glasses-Free Smartphone Camera AR Mode
+// ==========================================
+const btnArToggle = document.getElementById('btn-ar-toggle');
+const arVideo = document.getElementById('ar-camera-video');
+let isArModeActive = false;
+let arMediaStream = null;
+
+async function stopArCamera() {
+  if (arMediaStream) {
+    arMediaStream.getTracks().forEach((track) => track.stop());
+    arMediaStream = null;
+  }
+  if (arVideo) {
+    arVideo.srcObject = null;
+  }
+  isArModeActive = false;
+  document.body.classList.remove('ar-active');
+  if (btnArToggle) {
+    btnArToggle.classList.remove('active');
+    btnArToggle.innerHTML = '<span>📷 AR</span>';
+  }
+  ambientLight.intensity = 1.2;
+}
+
+async function startArCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showToast('카메라 AR은 HTTPS(또는 Safari/Chrome) 환경에서만 작동합니다.');
+    return;
+  }
+
+  try {
+    arMediaStream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1280 }
+      },
+      audio: false
+    });
+    if (arVideo) {
+      arVideo.srcObject = arMediaStream;
+      await arVideo.play();
+    }
+    isArModeActive = true;
+    document.body.classList.add('ar-active');
+    if (btnArToggle) {
+      btnArToggle.classList.add('active');
+      btnArToggle.innerHTML = '<span>✕ AR종료</span>';
+    }
+    ambientLight.intensity = 1.55; // Boost indoor visibility in AR
+    showToast('📷 AR 모드 켜짐! 내 책상이나 손바닥 위에 말랑이를 올려보세요');
+    setSpeech('우와! 여기가 네 방이야? 내 몸을 꾹꾹 눌러봐~ 탱글!');
+  } catch {
+    stopArCamera();
+    showToast('카메라 권한이 거부되었거나 인앱 브라우저입니다. Safari/Chrome으로 열어 주세요!');
+  }
+}
+
+if (btnArToggle) {
+  btnArToggle.addEventListener('click', () => {
+    if (isArModeActive) {
+      stopArCamera();
+      showToast('AR 모드를 종료했어요.');
+    } else {
+      startArCamera();
+    }
+  });
+}
+
+window.addEventListener('pagehide', stopArCamera);
+
+// ==========================================
+// 11. Install Modal & Auto-Upgrading PWA Service Worker
+// ==========================================
+const btnInstallApp = document.getElementById('btn-install-app');
+const installModal = document.getElementById('install-modal');
+const btnCloseInstallModal = document.getElementById('btn-close-install-modal');
+const btnOpenExternalBrowser = document.getElementById('btn-open-external-browser');
+let deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+});
+
+if (btnInstallApp) {
+  btnInstallApp.addEventListener('click', async () => {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice.catch(() => {});
+      deferredInstallPrompt = null;
+      return;
+    }
+    if (installModal) installModal.classList.add('show');
+  });
+}
+
+if (btnCloseInstallModal) {
+  btnCloseInstallModal.addEventListener('click', () => installModal.classList.remove('show'));
+}
+
+if (btnOpenExternalBrowser) {
+  btnOpenExternalBrowser.addEventListener('click', () => {
+    const url = window.location.href;
+    if (/KAKAOTALK/i.test(navigator.userAgent)) {
+      window.location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
+    } else {
+      window.open(url, '_blank');
+    }
+  });
+}
+
+// Start Main Loop
 requestAnimationFrame(animate);
 
 // Automatically Remove Netlify Floating Badge
@@ -1415,9 +2451,14 @@ removeNetlifyBadge();
 const badgeObserver = new MutationObserver(removeNetlifyBadge);
 badgeObserver.observe(document.documentElement, { childList: true, subtree: true });
 
-// Register Service Worker for PWA (with cache buster)
+// Auto-Upgrading PWA Service Worker: Checks for update on launch & hot-swaps controller immediately
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=26').catch(() => { });
+    navigator.serviceWorker
+      .register('./sw.js?v=48')
+      .then((reg) => {
+        reg.update().catch(() => {});
+      })
+      .catch(() => {});
   });
 }

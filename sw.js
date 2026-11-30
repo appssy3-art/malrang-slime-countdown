@@ -1,5 +1,5 @@
-// Immediate cache cleaner
-const CACHE_NAME = 'seolgi-v44';
+// Immediate cache cleaner & PWA Auto-Updater
+const CACHE_NAME = 'mallang-slime-v48';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -13,6 +13,9 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
-  // Always fetch fresh from network
-  e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+  // Always fetch fresh from network (no-cache for HTML/JS/CSS so installed PWAs upgrade immediately)
+  if (e.request.method !== 'GET') return;
+  e.respondWith(
+    fetch(e.request, { cache: 'no-store' }).catch(() => caches.match(e.request))
+  );
 });

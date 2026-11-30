@@ -893,3 +893,677 @@ iframe[title*="Powered by"] {
   clip-path: inset(50%) !important;
   z-index: -99999 !important;
 }
+
+
+/* ==========================================
+   Phase 1~4 Upgrade Styles:
+   - Sound & Camera AR Toggle Buttons
+   - Stage Quick Tools (Detox, Craft, Collection)
+   - Dissolving Detox Overlay on Slime
+   - Craft Modal (4 Bases, 6 Colors, 3D Inner Parts)
+   - Collection & Daily Order Mission Modal
+   - 1080x1080 Card Preview + Once-a-Day Fortune Prescription
+========================================== */
+
+.hidden {
+  display: none !important;
+}
+
+/* Camera AR Video Layer */
+.ar-camera-video {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  object-fit: cover;
+  z-index: 0;
+  display: none;
+  pointer-events: none;
+}
+
+body.ar-active {
+  background: transparent !important;
+  background-image: none !important;
+}
+
+body.ar-active .ar-camera-video {
+  display: block;
+}
+
+body.ar-active .app-layout {
+  position: relative;
+  z-index: 2;
+}
+
+body.ar-active .stage-panel {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18) !important;
+}
+
+body.ar-active .stage-backdrop {
+  opacity: 0.15;
+}
+
+body.ar-active .dday-hero-card,
+body.ar-active .quote-panel {
+  background: rgba(255, 255, 255, 0.85) !important;
+  backdrop-filter: blur(12px);
+}
+
+/* Header Action Buttons: Sound & AR & Install */
+.btn-sound-toggle,
+.btn-ar-toggle,
+.btn-install-app {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: var(--card-subtle);
+  border: 1px solid var(--border-light);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.btn-sound-toggle:hover,
+.btn-ar-toggle:hover,
+.btn-install-app:hover {
+  background: var(--jelly-mint-light);
+  color: var(--jelly-mint);
+  border-color: var(--jelly-mint);
+}
+
+.btn-ar-toggle.active {
+  background: #FF5482;
+  color: #FFFFFF;
+  border-color: #FF5482;
+  box-shadow: 0 2px 8px rgba(255, 84, 130, 0.35);
+}
+
+/* Stage Top Quick Tools Bar */
+.stage-top-tools {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  z-index: 7;
+  flex-wrap: nowrap;
+}
+
+.stage-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.2px solid rgba(39, 44, 43, 0.11);
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 3px 10px rgba(39, 44, 43, 0.06);
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.stage-pill-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--jelly-mint);
+  background: #FFFFFF;
+}
+
+.stage-pill-btn:active {
+  transform: scale(0.96);
+}
+
+.badge-count {
+  background: var(--jelly-mint-light);
+  color: #128F6E;
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+}
+
+/* Adjust Speech Bubble position below top tools */
+.speech-dialog {
+  top: 46px !important;
+}
+
+/* Phase 3: Emotional Detox Dissolving Characters Overlay */
+.detox-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.detox-overlay.active {
+  display: flex;
+}
+
+.detox-guide-pill {
+  position: absolute;
+  top: 46px;
+  background: rgba(39, 44, 43, 0.9);
+  color: #FFFFFF;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+  animation: pulseGuide 1.4s infinite alternate;
+}
+
+@keyframes pulseGuide {
+  from { transform: scale(0.98); }
+  to { transform: scale(1.03); }
+}
+
+.detox-chars-wrap {
+  max-width: 240px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  padding: 12px;
+  margin-top: 24px;
+}
+
+.detox-char {
+  display: inline-block;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  text-shadow: 0 2px 8px rgba(15, 35, 30, 0.65), 0 0 14px rgba(37, 211, 166, 0.75);
+  transition: filter 0.75s ease, opacity 0.75s ease, transform 0.75s cubic-bezier(0.2, 0.8, 0.3, 1);
+  user-select: none;
+}
+
+.detox-char.dissolving {
+  filter: blur(7px);
+  opacity: 0;
+  transform: translateY(32px) scale(0.75);
+}
+
+/* Craft Modal Styles */
+.craft-dialog,
+.collection-dialog,
+.card-result-dialog {
+  max-height: 88dvh;
+  overflow-y: auto;
+}
+
+.craft-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.craft-base-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--card-subtle);
+  border: 1.5px solid var(--border-light);
+  border-radius: 14px;
+  padding: 8px 10px;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+
+.craft-base-btn.active {
+  background: var(--jelly-mint-light);
+  border-color: var(--jelly-mint);
+  box-shadow: 0 2px 10px rgba(37, 211, 166, 0.15);
+}
+
+.craft-base-icon {
+  font-size: 1.2rem;
+}
+
+.craft-base-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.craft-base-desc {
+  font-size: 0.68rem;
+  color: var(--ink-secondary);
+}
+
+.craft-color-list {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.color-swatch-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.color-swatch-btn.active {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2.5px var(--ink-primary);
+}
+
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.btn-mini-clear {
+  background: none;
+  border: none;
+  color: var(--ink-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.selected-parts-tray {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  background: #FAF8F5;
+  border: 1.5px dashed var(--border-light);
+  border-radius: 14px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+}
+
+.tray-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-full);
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+.tray-empty-hint {
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.craft-parts-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.part-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--card-subtle);
+  border: 1.2px solid var(--border-light);
+  border-radius: var(--radius-full);
+  padding: 6px 11px;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.part-pick-btn:hover:not(:disabled) {
+  background: var(--jelly-mint-light);
+  border-color: var(--jelly-mint);
+}
+
+.part-pick-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Collection & Daily Order Mission Modal */
+.tab-switch-group {
+  display: inline-flex;
+  background: var(--card-subtle);
+  padding: 3px;
+  border-radius: var(--radius-full);
+  gap: 4px;
+}
+
+.modal-tab-btn {
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--ink-secondary);
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+
+.modal-tab-btn.active {
+  background: var(--ink-primary);
+  color: #FFFFFF;
+}
+
+.collection-summary-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--jelly-mint-light);
+  border: 1px solid #BCEEE0;
+  padding: 8px 14px;
+  border-radius: 14px;
+  font-size: 0.82rem;
+}
+
+.summary-title {
+  font-weight: 700;
+  color: #177860;
+}
+
+.summary-count {
+  font-weight: 800;
+  color: #0D8A6A;
+}
+
+.daily-hint-box {
+  background: #FFF9E6;
+  border: 1px solid #F7E3A1;
+  color: #7D5E10;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 8px 12px;
+  border-radius: 12px;
+  line-height: 1.4;
+}
+
+.recipe-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  max-height: 310px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.recipe-card {
+  background: var(--card-subtle);
+  border: 1.2px solid var(--border-light);
+  border-radius: 14px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: all 0.15s ease;
+}
+
+.recipe-card.unlocked {
+  background: #FFFFFF;
+  border-color: #BCEEE0;
+  box-shadow: 0 3px 10px rgba(37, 211, 166, 0.08);
+  cursor: pointer;
+}
+
+.recipe-card.unlocked:hover {
+  border-color: var(--jelly-mint);
+}
+
+.recipe-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.recipe-icon {
+  font-size: 1.25rem;
+}
+
+.recipe-card.locked .recipe-icon {
+  filter: grayscale(1) opacity(0.45);
+}
+
+.recipe-name {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.recipe-meta {
+  font-size: 0.69rem;
+  color: var(--ink-secondary);
+  line-height: 1.35;
+}
+
+/* Mission Card */
+.streak-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #FFF2F5;
+  border: 1px solid #FFD4DF;
+  color: #C83760;
+  padding: 8px 14px;
+  border-radius: 14px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.mission-guest-card {
+  background: #FAF8F5;
+  border: 1.5px solid var(--border-light);
+  border-radius: 18px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.guest-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.guest-avatar {
+  font-size: 1.8rem;
+  background: #FFFFFF;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.guest-name {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.guest-date {
+  font-size: 0.72rem;
+  color: var(--ink-secondary);
+}
+
+.guest-speech {
+  background: #FFFFFF;
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink-primary);
+}
+
+.mission-conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cond-chip {
+  background: var(--jelly-mint-light);
+  color: #117C61;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+}
+
+/* Detox & Card Result Preview + Once-a-Day Fortune Prescription */
+.detox-desc {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.card-preview-wrap {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-height: 270px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #FAF8F5;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border-light);
+}
+
+.card-preview-img {
+  height: 100%;
+  width: auto;
+  object-fit: contain;
+  border-radius: 12px;
+}
+
+.share-guide-text {
+  font-size: 0.74rem;
+  text-align: center;
+  color: var(--ink-secondary);
+  font-weight: 600;
+}
+
+/* Once-a-Day Fortune Prescription Card (Clean, non-spammy) */
+.fortune-prescription-box {
+  background: linear-gradient(145deg, #FFFDF7 0%, #FFF5F8 100%);
+  border: 1.5px solid #FFE0E9;
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.fortune-badge {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #D43F6A;
+}
+
+.fortune-msg {
+  font-size: 0.76rem;
+  line-height: 1.42;
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.btn-fortune-cta {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  background: #FF5482;
+  color: #FFFFFF;
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 8px 12px;
+  border-radius: 12px;
+  transition: background 0.15s ease;
+}
+
+.btn-fortune-cta:hover {
+  background: #E63E6D;
+}
+
+.fortune-disclosure {
+  font-size: 0.63rem;
+  color: var(--ink-muted);
+  line-height: 1.3;
+  text-align: center;
+}
+
+/* Install Guide Steps */
+.install-guide-body {
+  gap: 12px;
+}
+
+.install-guide-step {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: var(--card-subtle);
+  padding: 10px 12px;
+  border-radius: 14px;
+}
+
+.step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--jelly-mint);
+  color: #FFFFFF;
+  font-size: 0.75rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.step-desc {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--ink-primary);
+}
