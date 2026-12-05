@@ -537,64 +537,64 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setClearAlpha(0);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.0;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50);
 camera.position.set(0, 0.25, 8.2);
 
-// Procedural Studio Softbox Environment for Crisp Glossy Reflections
+// Clean Bright Studio Environment (Pure pastel bounce + small overhead highlight sphere; zero muddy shadows or boxy glares)
 const pmrem = new THREE.PMREMGenerator(renderer);
 const envScene = new THREE.Scene();
-envScene.background = new THREE.Color(0xebf9f5);
+envScene.background = new THREE.Color(0xf2f4f8);
 
-const softboxMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-const topBox = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), softboxMat);
-topBox.position.set(0, 6, 2);
-topBox.rotation.x = Math.PI / 2.2;
-envScene.add(topBox);
-
-const leftBox = new THREE.Mesh(
-  new THREE.PlaneGeometry(6, 8),
-  new THREE.MeshBasicMaterial({ color: 0xd8fff6 })
+const topSpot = new THREE.Mesh(
+  new THREE.SphereGeometry(1.8, 24, 16),
+  new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.2, 2.2) })
 );
-leftBox.position.set(-6, 2, 3);
-leftBox.lookAt(0, 0, 0);
-envScene.add(leftBox);
+topSpot.position.set(-2.8, 7.2, 2.2);
+envScene.add(topSpot);
 
-const rightBox = new THREE.Mesh(
-  new THREE.PlaneGeometry(5, 6),
-  new THREE.MeshBasicMaterial({ color: 0xffeef4 })
+const sideRimSpot = new THREE.Mesh(
+  new THREE.SphereGeometry(1.3, 24, 16),
+  new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.8, 1.85) })
 );
-rightBox.position.set(6, 1, 2);
-rightBox.lookAt(0, 0, 0);
-envScene.add(rightBox);
+sideRimSpot.position.set(5.4, 4.8, 1.2);
+envScene.add(sideRimSpot);
 
-scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+const floorBounceBox = new THREE.Mesh(
+  new THREE.PlaneGeometry(14, 14),
+  new THREE.MeshBasicMaterial({ color: 0xffffff })
+);
+floorBounceBox.position.set(0, -5.5, 0);
+floorBounceBox.rotation.x = -Math.PI / 2;
+envScene.add(floorBounceBox);
+
+scene.environment = pmrem.fromScene(envScene, 0.08).texture;
 pmrem.dispose();
 
-// Studio Lights
-const ambientLight = new THREE.AmbientLight(0xffffff, 1.2);
+// Clean Studio Lights (Zero grey/muddy shadow tint)
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.92);
 scene.add(ambientLight);
 
-const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
-keyLight.position.set(3.5, 5.5, 5);
+const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+keyLight.position.set(-2.6, 5.5, 4.5);
 scene.add(keyLight);
 
-const rimLight = new THREE.DirectionalLight(0xa8fff0, 1.4);
-rimLight.position.set(-4, 2, -3);
+const rimLight = new THREE.DirectionalLight(0xffffff, 0.72);
+rimLight.position.set(4.0, 3.0, -2.5);
 scene.add(rimLight);
 
-const bottomBounce = new THREE.PointLight(0xffd6e0, 0.7, 12);
-bottomBounce.position.set(0, -3, 2);
+const bottomBounce = new THREE.PointLight(0xffffff, 0.55, 14);
+bottomBounce.position.set(0, -2.8, 2.5);
 scene.add(bottomBounce);
 
 // Slime Root Group
 const slimeGroup = new THREE.Group();
 scene.add(slimeGroup);
 
-// 3a. Sculpted Droplet/Dome Slime Geometry (Chubby & Cute)
-const bodyGeo = new THREE.SphereGeometry(1.08, 64, 48);
+// 3a. Smooth Plump Jelly-Dome Geometry (Clean continuous silhouette for smooth specular reflections)
+const bodyGeo = new THREE.SphereGeometry(1.06, 72, 56);
 const posAttr = bodyGeo.attributes.position;
 for (let i = 0; i < posAttr.count; i++) {
   let x = posAttr.getX(i);
@@ -602,46 +602,51 @@ for (let i = 0; i < posAttr.count; i++) {
   let z = posAttr.getZ(i);
 
   if (y > 0) {
-    const t = y / 1.08;
-    const taper = 1 - 0.12 * t * t;
+    const t = y / 1.06;
+    const taper = 1 - 0.08 * t * t;
     x *= taper;
     z *= taper;
+    y *= 0.96;
   } else {
-    const t = -y / 1.08;
-    const spread = 1 + 0.18 * Math.sin(t * Math.PI * 0.6);
+    const t = -y / 1.06;
+    const spread = 1 + 0.11 * Math.sin(t * Math.PI * 0.55);
     x *= spread;
     z *= spread;
-    y *= 0.82;
+    y *= 0.80;
   }
   posAttr.setXYZ(i, x, y, z);
 }
 bodyGeo.computeVertexNormals();
 
-// Phase 1: Vertex Shader Touch Indentation & Jelly Ripple + Fresnel Rim Uniforms
+// Phase 1 & Clean Duotone Shader Uniforms
 const jellyUniforms = {
   uTouchPos: { value: [new THREE.Vector3(0, 0, 1.1), new THREE.Vector3(0, 0, 1.1), new THREE.Vector3(0, 0, 1.1)] },
   uTouchPower: { value: [0.0, 0.0, 0.0] },
   uTime: { value: 0.0 },
-  uRimColor: { value: new THREE.Color(0x00bfa5) }
+  uRimColor: { value: new THREE.Color(0x5eead4) },
+  uColorA: { value: new THREE.Color(0x5eead4) },
+  uColorB: { value: new THREE.Color(0x93c5fd) },
+  uBaseMode: { value: 0.0 } // 0: clear jelly, 1: mochi butter, 2: glossy candy
 };
 const touchVelocity = [0.0, 0.0, 0.0];
 const touchTargetPower = [0.0, 0.0, 0.0];
 
-// Vibrant Glossy Candy Jelly Slime Material (with 4 Base Texture Presets + Touch & Fresnel Rim Shader)
+// Clean Luminous Jelly & Mochi Material (Duotone applied BEFORE PBR lighting so speculars stay crystal sharp!)
 const jellyMat = new THREE.MeshPhysicalMaterial({
-  color: 0x1ee3b3,
-  emissive: 0x0b9e7a,
-  emissiveIntensity: 0.42,
+  color: 0xffffff,
+  emissive: 0x3af0c6,
+  emissiveIntensity: 0.28,
   transparent: true,
-  opacity: 0.90,
-  roughness: 0.04,
+  opacity: 0.86,
+  roughness: 0.03,
   metalness: 0.0,
   clearcoat: 1.0,
-  clearcoatRoughness: 0.04,
-  ior: 1.48,
-  sheen: 0.85,
+  clearcoatRoughness: 0.03,
+  ior: 1.45,
+  reflectivity: 1.0,
+  sheen: 0.6,
   sheenColor: new THREE.Color(0xffffff),
-  sheenRoughness: 0.12,
+  sheenRoughness: 0.2,
   depthWrite: false
 });
 
@@ -650,11 +655,15 @@ jellyMat.onBeforeCompile = (shader) => {
   shader.uniforms.uTouchPower = jellyUniforms.uTouchPower;
   shader.uniforms.uTime = jellyUniforms.uTime;
   shader.uniforms.uRimColor = jellyUniforms.uRimColor;
+  shader.uniforms.uColorA = jellyUniforms.uColorA;
+  shader.uniforms.uColorB = jellyUniforms.uColorB;
+  shader.uniforms.uBaseMode = jellyUniforms.uBaseMode;
 
   shader.vertexShader = `
     uniform vec3 uTouchPos[3];
     uniform float uTouchPower[3];
     uniform float uTime;
+    varying vec3 vLocalPos;
   ` + shader.vertexShader;
 
   shader.vertexShader = shader.vertexShader.replace(
@@ -671,25 +680,56 @@ jellyMat.onBeforeCompile = (shader) => {
         transformed += normal * ripple;
       }
     }
-    float microWave = sin(transformed.x * 5.0 + uTime * 3.8) * cos(transformed.y * 5.0 + uTime * 3.2) * 0.008;
+    float microWave = sin(transformed.x * 4.2 + uTime * 3.0) * cos(transformed.y * 4.2 + uTime * 2.6) * 0.006;
     transformed += normal * microWave;
+    vLocalPos = transformed;
     `
   );
 
-  // Add rich Fresnel glass-drop contour & glowing rim in Fragment Shader so slime pops vividly against any background
   shader.fragmentShader = `
     uniform vec3 uRimColor;
+    uniform vec3 uColorA;
+    uniform vec3 uColorB;
+    uniform float uBaseMode;
+    uniform float uTime;
+    varying vec3 vLocalPos;
   ` + shader.fragmentShader;
 
+  // Apply clean duotone gradient into diffuseColor BEFORE PBR lighting
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <color_fragment>',
+    `
+    #include <color_fragment>
+    float flow = sin(vLocalPos.x * 1.6 + uTime * 0.55) * 0.14;
+    float gradMix = smoothstep(-0.78, 0.78, vLocalPos.y * 0.72 + vLocalPos.x * 0.42 + flow);
+    diffuseColor.rgb = mix(uColorB, uColorA, gradMix);
+    `
+  );
+
+  // Distinct visual identity per texture mode (Water Clear vs Matte Mochi vs Candy Glossy)
   shader.fragmentShader = shader.fragmentShader.replace(
     '#include <dithering_fragment>',
     `
     #include <dithering_fragment>
     vec3 viewDir = normalize(vViewPosition);
-    float fresnel = pow(1.0 - abs(dot(normal, viewDir)), 2.1);
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, uRimColor, fresnel * 0.58);
-    gl_FragColor.rgb += vec3(1.0, 1.0, 1.0) * pow(fresnel, 3.8) * 0.48;
-    gl_FragColor.a = clamp(gl_FragColor.a + fresnel * 0.28, 0.0, 1.0);
+    float ndotv = clamp(abs(dot(normal, viewDir)), 0.0, 1.0);
+    float fresnel = pow(1.0 - ndotv, 2.2);
+
+    if (uBaseMode < 0.5) {
+      // 1) Water Clear Jelly: see-through glassy center + vivid colored contour + sharp white highlight
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, uRimColor, fresnel * 0.42);
+      gl_FragColor.rgb += vec3(1.0) * pow(fresnel, 4.5) * 0.65;
+      gl_FragColor.a = clamp(0.40 + (1.0 - ndotv) * 0.52, 0.0, 0.92);
+    } else if (uBaseMode < 1.5) {
+      // 2) Matte Mochi Butter: opaque soft pastel velvet, zero harsh gloss
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uColorA, vec3(1.0), 0.25), fresnel * 0.28);
+      gl_FragColor.a = 1.0;
+    } else {
+      // 3) Candy Glossy: rich saturated jewel candy + intense wet specular rim
+      gl_FragColor.rgb += uRimColor * fresnel * 0.22;
+      gl_FragColor.rgb += vec3(1.0) * pow(fresnel, 4.2) * 0.58;
+      gl_FragColor.a = clamp(0.90 + fresnel * 0.10, 0.0, 0.99);
+    }
     `
   );
 };
@@ -700,36 +740,63 @@ slimeGroup.add(slimeBody);
 
 let activePartPhysics = []; // Clean crystal-clear slime body
 
-function applySlimeAppearance(baseId, colorHex) {
-  const col = new THREE.Color(colorHex || '#3af0c6');
-  const hsl = { h: 0, s: 0, l: 0 };
-  col.getHSL(hsl);
-  const vividCol = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.15), Math.max(0.38, hsl.l * 0.92));
-  const deepRimCol = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.25), Math.max(0.22, hsl.l * 0.55));
+// Pure, Clean Palette-Matched Duotone (Stays true to the selected swatch without muddy mixing)
+const SLIME_DUOTONE_MAP = {
+  '#3af0c6': { a: '#3af0c6', b: '#8af7de' },
+  '#fda4af': { a: '#fda4af', b: '#fecdd3' },
+  '#fde047': { a: '#fde047', b: '#fef08a' },
+  '#38bdf8': { a: '#38bdf8', b: '#93c5fd' },
+  '#8b5cf6': { a: '#9d74f7', b: '#d8b4fe' },
+  '#fb923c': { a: '#fb923c', b: '#fdba74' }
+};
 
-  jellyMat.color.copy(vividCol);
-  jellyMat.emissive.copy(vividCol).multiplyScalar(0.45);
-  jellyUniforms.uRimColor.value.copy(deepRimCol);
+function applySlimeAppearance(baseId, colorHex) {
+  const key = (colorHex || '#3af0c6').toLowerCase();
+  const preset = SLIME_DUOTONE_MAP[key];
+
+  const colA = new THREE.Color(preset ? preset.a : (colorHex || '#3af0c6'));
+  const hsl = { h: 0, s: 0, l: 0 };
+  colA.getHSL(hsl);
+
+  const colB = preset
+    ? new THREE.Color(preset.b)
+    : new THREE.Color().setHSL(hsl.h, Math.min(1.0, hsl.s * 0.9), Math.min(0.88, hsl.l + 0.14));
+
+  jellyMat.color.copy(colA);
+  jellyMat.emissive.copy(colA);
+  jellyUniforms.uColorA.value.copy(colA);
+  jellyUniforms.uColorB.value.copy(colB);
+  jellyUniforms.uRimColor.value.copy(colA);
 
   if (baseId === 'clear') {
-    jellyMat.opacity = 0.84;
-    jellyMat.roughness = 0.03;
+    jellyUniforms.uBaseMode.value = 0.0;
+    jellyMat.emissiveIntensity = 0.24;
+    jellyMat.opacity = 0.60;
+    jellyMat.roughness = 0.02;
     jellyMat.clearcoat = 1.0;
-    jellyMat.sheen = 0.45;
+    jellyMat.clearcoatRoughness = 0.015;
+    jellyMat.sheen = 0.0;
     jellyMat.depthWrite = false;
   } else if (baseId === 'butter') {
-    jellyMat.opacity = 0.97;
-    jellyMat.roughness = 0.45;
-    jellyMat.clearcoat = 0.35;
-    jellyMat.sheen = 1.0;
+    jellyUniforms.uBaseMode.value = 1.0;
+    jellyMat.emissiveIntensity = 0.34;
+    jellyMat.opacity = 1.0;
+    jellyMat.roughness = 0.72;
+    jellyMat.clearcoat = 0.0;
+    jellyMat.clearcoatRoughness = 0.6;
+    jellyMat.sheen = 0.9;
+    jellyMat.sheenRoughness = 0.5;
     jellyMat.depthWrite = true;
   } else {
     // glossy
-    jellyMat.opacity = 0.92;
-    jellyMat.roughness = 0.04;
+    jellyUniforms.uBaseMode.value = 2.0;
+    jellyMat.emissiveIntensity = 0.28;
+    jellyMat.opacity = 0.93;
+    jellyMat.roughness = 0.03;
     jellyMat.clearcoat = 1.0;
-    jellyMat.sheen = 0.85;
-    jellyMat.depthWrite = false;
+    jellyMat.clearcoatRoughness = 0.015;
+    jellyMat.sheen = 0.2;
+    jellyMat.depthWrite = true;
   }
   jellyMat.needsUpdate = true;
 }
@@ -1018,10 +1085,29 @@ mouthMesh.position.set(0, -0.055, 0.025);
 mouthMesh.renderOrder = 99;
 faceGroup.add(mouthMesh);
 
-// Ground Shadow (scales with height)
+// Soft Radial Ground Shadow (scales with height)
+function createSoftShadowTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  g.addColorStop(0, 'rgba(30, 22, 42, 0.95)');
+  g.addColorStop(0.55, 'rgba(30, 22, 42, 0.45)');
+  g.addColorStop(1, 'rgba(30, 22, 42, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
 const shadowMesh = new THREE.Mesh(
-  new THREE.CircleGeometry(0.72, 32),
-  new THREE.MeshBasicMaterial({ color: 0x24302d, transparent: true, opacity: 0.12 })
+  new THREE.PlaneGeometry(1.65, 1.65),
+  new THREE.MeshBasicMaterial({
+    map: createSoftShadowTexture(),
+    transparent: true,
+    opacity: 0.22,
+    depthWrite: false
+  })
 );
 shadowMesh.rotation.x = -Math.PI / 2;
 scene.add(shadowMesh);
