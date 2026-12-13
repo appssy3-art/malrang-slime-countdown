@@ -14,6 +14,7 @@ import {
   hashDateString,
   pickFortunePrescription
 } from './data.js';
+import { createHandTracker } from './hand-tracker.js';
 
 // ==========================================
 // 0. Internationalization (i18n: Korean / English)
@@ -1546,11 +1547,20 @@ function animate(now) {
     }
   }
 
+  // AR Real-time Hand Tracking Interaction
+  processArHandInteraction(now, dt);
+
   // Behavior State Machine
   if (state.action === 'grabbed') {
     setFace('grabbed');
     armL.rotation.z = 0.7 + Math.sin(t * 22) * 0.45;
     armR.rotation.z = -0.7 - Math.sin(t * 22) * 0.45;
+  } else if (state.action === 'hand_palm') {
+    setFace('happy');
+    state.rotZ = THREE.MathUtils.lerp(state.rotZ, 0, dt * 10);
+    state.targetRotY = Math.sin(t * 1.8) * 0.15;
+    armL.rotation.z = 0.75 + Math.sin(t * 6) * 0.12;
+    armR.rotation.z = -0.75 - Math.sin(t * 6) * 0.12;
   } else if (state.action === 'sleep') {
     setFace('closed');
     state.y = THREE.MathUtils.lerp(state.y, bounds.floorY + 0.05, dt * 6);
@@ -2093,17 +2103,220 @@ if (btnOkDetoxDone) {
 const btnArToggle = document.getElementById('btn-ar-toggle');
 const btnArExit = document.getElementById('btn-ar-exit');
 const btnArSnap = document.getElementById('btn-ar-snap');
+const btnArHand = document.getElementById('btn-ar-hand');
+const btnArFlip = document.getElementById('btn-ar-flip');
 const arVideo = document.getElementById('ar-camera-video');
+const arHandCursor = document.getElementById('ar-hand-cursor');
 let isArModeActive = false;
 let arMediaStream = null;
+let arFacingMode = 'environment';
+
+// AR Hand Interaction State
+let isHandGrabbing = false;
+let lastHandClient = null;
+let handWorldVel = new THREE.Vector2();
+let prevHandWorld = new THREE.Vector2();
+let lastHandPokeMs = 0;
+
+const handTracker = createHandTracker({
+  videoEl: arVideo,
+  onStatusChange: (status) => {
+    if (!btnArHand) return;
+    if (status === 'loading') {
+      btnArHand.textContent = '🖐️ 준비중...';
+      btnArHand.classList.remove('active');
+    } else if (status === 'ready') {
+      btnArHand.textContent = handTracker.isEnabled() ? '🖐️ 손놀이 ON' : '🖐️ 손놀이';
+      btnArHand.classList.toggle('active', handTracker.isEnabled());
+    } else if (status === 'error') {
+      btnArHand.textContent = '🖐️ 손놀이';
+      btnArHand.classList.remove('active');
+      showToast('손 추적 모델을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');
+    }
+  }
+});
+
+function hideHandCursor() {
+  if (arHandCursor) {
+    arHandCursor.classList.remove('visible', 'pinching', 'palm');
+  }
+}
+
+function releaseHandState() {
+  if (isHandGrabbing) {
+    isHandGrabbing = false;
+    touchTargetPower[0] = 0.0;
+    state.action = 'fall';
+    state.vx = THREE.MathUtils.clamp(handWorldVel.x, -12, 12);
+    state.vy = THREE.MathUtils.clamp(handWorldVel.y, -12, 12);
+  } else if (state.action === 'hand_palm') {
+    state.action = 'fall';
+    state.vx = 0;
+    state.vy = 0;
+  }
+  lastHandClient = null;
+}
+
+function processArHandInteraction(now, dt) {
+  if (!isArModeActive || !handTracker.isEnabled() || isDragging) {
+    hideHandCursor();
+    return;
+  }
+
+  const res = handTracker.detect(now);
+  if (!res) return; // Throttled frame — keep current state smooth
+
+  if (!res.detected) {
+    hideHandCursor();
+    releaseHandState();
+    return;
+  }
+
+  const { isPinching, isOpenPalm, indexClient, palmClient } = res;
+  const activeClient = isOpenPalm ? palmClient : indexClient;
+  lastHandClient = activeClient;
+
+  // Update visual hand cursor
+  if (arHandCursor && activeClient) {
+    arHandCursor.style.left = `${activeClient.x}px`;
+    arHandCursor.style.top = `${activeClient.y}px`;
+    arHandCursor.classList.add('visible');
+    arHandCursor.classList.toggle('pinching', isPinching);
+    arHandCursor.classList.toggle('palm', isOpenPalm);
+  }
+
+  const worldPt = clientToWorld(activeClient.x, activeClient.y);
+  const clampedX = THREE.MathUtils.clamp(worldPt.x, -bounds.halfW, bounds.halfW);
+  const clampedY = THREE.MathUtils.clamp(worldPt.y, bounds.floorY, bounds.ceilY);
+
+  // 1) Pinch Grab & Drag / Toss
+  const distToSlime = Math.hypot(worldPt.x - state.x, worldPt.y - state.y);
+  if (isPinching && (isHandGrabbing || distToSlime < 1.15)) {
+    if (!isHandGrabbing) {
+      isHandGrabbing = true;
+      wakeFromSleep();
+      state.action = 'grabbed';
+      state.vx = 0;
+      state.vy = 0;
+      prevHandWorld.set(clampedX, clampedY);
+      handWorldVel.set(0, 0);
+      applySquash(1.22);
+      setMoodStatus('grabbed');
+      setSpeech('앗! 손가락으로 잡혔다~ 탱글!');
+      asmrAudio.playPress(0.75);
+      touchTargetPower[0] = 0.85;
+      jellyUniforms.uTouchPos.value[0].set(0, 0.15, 1.0);
+    } else {
+      const safeDt = Math.max(0.008, dt);
+      handWorldVel.set(
+        (clampedX - prevHandWorld.x) / safeDt,
+        (clampedY - prevHandWorld.y) / safeDt
+      );
+      prevHandWorld.set(clampedX, clampedY);
+      state.x = THREE.MathUtils.lerp(state.x, clampedX, 0.55);
+      state.y = THREE.MathUtils.lerp(state.y, clampedY, 0.55);
+      state.rotZ = THREE.MathUtils.clamp(-handWorldVel.x * 0.04, -0.32, 0.32);
+    }
+    return;
+  }
+
+  if (isHandGrabbing && !isPinching) {
+    releaseHandState();
+    return;
+  }
+
+  // 2) Open Palm Perch: Slime hops onto your open palm!
+  if (isOpenPalm) {
+    const palmTargetY = THREE.MathUtils.clamp(clampedY + 0.34, bounds.floorY, bounds.ceilY);
+    if (state.action !== 'hand_palm' && Math.hypot(clampedX - state.x, palmTargetY - state.y) < 1.55) {
+      wakeFromSleep();
+      state.action = 'hand_palm';
+      applySquash(1.16);
+      setMoodStatus('happy');
+      setSpeech('손바닥 위 포근해! 🫧');
+      spawnParticle('heart');
+      asmrAudio.playPress(0.5);
+    }
+    if (state.action === 'hand_palm') {
+      state.x = THREE.MathUtils.lerp(state.x, clampedX, dt * 10);
+      state.y = THREE.MathUtils.lerp(state.y, palmTargetY, dt * 10);
+      state.vx = 0;
+      state.vy = 0;
+      touchTargetPower[0] = 0.0;
+      return;
+    }
+  } else if (state.action === 'hand_palm') {
+    state.action = 'fall';
+  }
+
+  // 3) Index Finger Poke: Dent & ripple jelly surface on contact
+  if (distToSlime < 0.72) {
+    const rect = canvas.getBoundingClientRect();
+    pointerNDC.x = ((indexClient.x - rect.left) / rect.width) * 2 - 1;
+    pointerNDC.y = -((indexClient.y - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointerNDC, camera);
+    const hits = raycaster.intersectObject(slimeBody, false);
+
+    if (hits.length > 0) {
+      activeTouchLocal.copy(hits[0].point);
+      slimeBody.worldToLocal(activeTouchLocal);
+    } else {
+      activeTouchLocal.set(
+        THREE.MathUtils.clamp((worldPt.x - state.x) * 1.5, -0.8, 0.8),
+        THREE.MathUtils.clamp((worldPt.y - state.y) * 1.5, -0.8, 0.8),
+        0.9
+      );
+    }
+    jellyUniforms.uTouchPos.value[0].copy(activeTouchLocal);
+    touchTargetPower[0] = 0.95;
+
+    if (now - lastHandPokeMs > 260) {
+      lastHandPokeMs = now;
+      wakeFromSleep();
+      applySquash(1.15);
+      asmrAudio.playPress(0.65);
+      spawnParticle('bubble');
+      // Gently nudge slime away from finger poke
+      state.vx += THREE.MathUtils.clamp((state.x - worldPt.x) * 2.2, -1.6, 1.6);
+    }
+  } else if (!isDragging) {
+    touchTargetPower[0] = 0.0;
+  }
+}
+
+async function enableHandPlay() {
+  handTracker.setEnabled(true);
+  if (btnArHand) {
+    btnArHand.classList.add('active');
+  }
+  const ok = await handTracker.init();
+  if (ok && isArModeActive) {
+    if (btnArHand) btnArHand.textContent = '🖐️ 손놀이 ON';
+    showToast('🖐️ 카메라에 손을 비춰 말랑이를 찌르거나 손바닥에 올려보세요!');
+  } else {
+    handTracker.setEnabled(false);
+    if (btnArHand) {
+      btnArHand.classList.remove('active');
+      btnArHand.textContent = '🖐️ 손놀이';
+    }
+  }
+}
 
 async function stopArCamera() {
+  handTracker.setEnabled(false);
+  hideHandCursor();
+  releaseHandState();
+  if (btnArHand) {
+    btnArHand.classList.remove('active');
+    btnArHand.textContent = '🖐️ 손놀이';
+  }
   if (arMediaStream) {
     arMediaStream.getTracks().forEach((track) => track.stop());
     arMediaStream = null;
   }
   if (arVideo) {
     arVideo.srcObject = null;
+    arVideo.classList.remove('mirrored');
   }
   isArModeActive = false;
   document.body.classList.remove('ar-active');
@@ -2111,42 +2324,76 @@ async function stopArCamera() {
     btnArToggle.classList.remove('active');
     btnArToggle.innerHTML = '<span>📷 AR</span>';
   }
-  ambientLight.intensity = 1.2;
+  ambientLight.intensity = 0.92;
   setTimeout(handleResize, 50);
 }
 
-async function startArCamera() {
+async function startArCamera(facing = arFacingMode) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     showToast('카메라 AR은 HTTPS(또는 Safari/Chrome) 환경에서만 작동합니다.');
     return;
   }
 
+  // Stop existing stream cleanly when switching cameras
+  if (arMediaStream) {
+    arMediaStream.getTracks().forEach((track) => track.stop());
+    arMediaStream = null;
+  }
+
+  arFacingMode = facing;
+  const isFront = arFacingMode === 'user';
+
   try {
     arMediaStream = await navigator.mediaDevices.getUserMedia({
       video: {
-        facingMode: { ideal: 'environment' },
+        facingMode: { ideal: arFacingMode },
         width: { ideal: 1280 }
       },
       audio: false
     });
     if (arVideo) {
       arVideo.srcObject = arMediaStream;
+      arVideo.classList.toggle('mirrored', isFront);
       await arVideo.play();
     }
+    handTracker.setMirrored(isFront);
     isArModeActive = true;
     document.body.classList.add('ar-active');
     if (btnArToggle) {
       btnArToggle.classList.add('active');
       btnArToggle.innerHTML = '<span>✕ AR</span>';
     }
-    ambientLight.intensity = 1.55; // Boost indoor visibility in AR
+    ambientLight.intensity = 1.25; // Boost indoor visibility in AR
     setTimeout(handleResize, 50);
-    showToast('📷 풀스크린 AR 켜짐! 손바닥 위에 말랑이를 올려보세요');
-    setSpeech('우와! 여기가 네 방이야? 내 몸을 꾹꾹 눌러봐~ 탱글!');
+    setSpeech('우와! 카메라에 손을 대봐! 콕 찌르거나 손바닥에 올릴 수 있어~ 🫧');
+    enableHandPlay();
   } catch {
     stopArCamera();
     showToast('카메라 권한이 거부되었거나 인앱 브라우저입니다. Safari/Chrome으로 열어 주세요!');
   }
+}
+
+if (btnArHand) {
+  btnArHand.addEventListener('click', () => {
+    if (handTracker.isEnabled()) {
+      handTracker.setEnabled(false);
+      hideHandCursor();
+      releaseHandState();
+      btnArHand.classList.remove('active');
+      btnArHand.textContent = '🖐️ 손놀이';
+      showToast('손 추적을 잠시 껐어요.');
+    } else {
+      enableHandPlay();
+    }
+  });
+}
+
+if (btnArFlip) {
+  btnArFlip.addEventListener('click', () => {
+    const nextFacing = arFacingMode === 'environment' ? 'user' : 'environment';
+    startArCamera(nextFacing);
+    showToast(nextFacing === 'user' ? '🤳 전면 카메라로 전환했어요' : '📷 후면 카메라로 전환했어요');
+  });
 }
 
 if (btnArToggle) {
@@ -2179,13 +2426,19 @@ if (btnArSnap) {
     snap.height = h * 2;
     const ctx = snap.getContext('2d');
 
-    // Draw camera video feed covering canvas
+    // Draw camera video feed covering canvas (mirror horizontally if front camera)
     const vw = arVideo.videoWidth || w;
     const vh = arVideo.videoHeight || h;
     const scale = Math.max(snap.width / vw, snap.height / vh);
     const dw = vw * scale;
     const dh = vh * scale;
+    ctx.save();
+    if (arFacingMode === 'user') {
+      ctx.translate(snap.width, 0);
+      ctx.scale(-1, 1);
+    }
     ctx.drawImage(arVideo, (snap.width - dw) / 2, (snap.height - dh) / 2, dw, dh);
+    ctx.restore();
 
     // Composite WebGL slime on top
     ctx.drawImage(canvas, 0, 0, snap.width, snap.height);

@@ -964,6 +964,45 @@ iframe[title*="Powered by"] {
   pointer-events: none;
 }
 
+.ar-camera-video.mirrored {
+  transform: scaleX(-1);
+}
+
+.ar-hand-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 2.5px solid rgba(255, 255, 255, 0.92);
+  background: rgba(58, 240, 198, 0.28);
+  box-shadow: 0 0 16px rgba(58, 240, 198, 0.55);
+  pointer-events: none;
+  z-index: 18;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  transition: opacity 0.15s ease, width 0.12s ease, height 0.12s ease, background 0.12s ease;
+}
+
+.ar-hand-cursor.visible {
+  opacity: 1;
+}
+
+.ar-hand-cursor.pinching {
+  width: 20px;
+  height: 20px;
+  background: rgba(255, 130, 169, 0.65);
+  border-color: #ffffff;
+}
+
+.ar-hand-cursor.palm {
+  width: 44px;
+  height: 44px;
+  background: rgba(255, 255, 255, 0.18);
+  border-style: dashed;
+}
+
 .ar-camera-video::-webkit-media-controls,
 .ar-camera-video::-webkit-media-controls-start-playback-button {
   display: none !important;
@@ -1042,6 +1081,21 @@ body.ar-active .ar-floating-bar {
 
 .ar-snap-btn {
   background: rgba(255, 255, 255, 0.94);
+  color: #1F2927;
+}
+
+.ar-hand-btn {
+  background: rgba(255, 255, 255, 0.88);
+  color: #1F2927;
+}
+
+.ar-hand-btn.active {
+  background: rgba(16, 185, 129, 0.95);
+  color: #ffffff;
+}
+
+.ar-flip-btn {
+  background: rgba(255, 255, 255, 0.88);
   color: #1F2927;
 }
 
