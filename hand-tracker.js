@@ -1,5 +1,5 @@
 // ==========================================
-// AR Hand Tracking Module (Lazy-loaded MediaPipe HandLandmarker)
+// AR Hand Tracking Module (Dual-Hand MediaPipe HandLandmarker)
 // ==========================================
 
 const TASKS_VISION_ESM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm';
@@ -51,11 +51,14 @@ export function createHandTracker({ videoEl, onStatusChange }) {
   let mirrored = false;
   let lastVideoTime = -1;
   let lastDetectMs = 0;
-  let smoothedIndex = null;
-  let smoothedPalm = null;
-  let wasPinching = false;
 
-  const DETECT_INTERVAL_MS = 18; // High-responsiveness (~55fps cap when video updates)
+  const smoothedHands = [
+    { index: null, palm: null },
+    { index: null, palm: null }
+  ];
+  const wasPinching = [false, false];
+
+  const DETECT_INTERVAL_MS = 18; // ~55fps cap when video updates
 
   async function init() {
     if (handLandmarker) return true;
@@ -73,10 +76,10 @@ export function createHandTracker({ videoEl, onStatusChange }) {
             delegate: 'GPU'
           },
           runningMode: 'VIDEO',
-          numHands: 1,
-          minHandDetectionConfidence: 0.55,
-          minHandPresenceConfidence: 0.55,
-          minTrackingConfidence: 0.55
+          numHands: 2,
+          minHandDetectionConfidence: 0.52,
+          minHandPresenceConfidence: 0.52,
+          minTrackingConfidence: 0.52
         });
         onStatusChange?.('ready');
         return true;
@@ -91,12 +94,19 @@ export function createHandTracker({ videoEl, onStatusChange }) {
     return loadingPromise;
   }
 
+  function resetSmoothing() {
+    smoothedHands[0].index = null;
+    smoothedHands[0].palm = null;
+    smoothedHands[1].index = null;
+    smoothedHands[1].palm = null;
+    wasPinching[0] = false;
+    wasPinching[1] = false;
+  }
+
   function setEnabled(next) {
     enabled = Boolean(next);
     if (!enabled) {
-      smoothedIndex = null;
-      smoothedPalm = null;
-      wasPinching = false;
+      resetSmoothing();
       lastVideoTime = -1;
     }
   }
@@ -110,72 +120,78 @@ export function createHandTracker({ videoEl, onStatusChange }) {
       return null;
     }
     if (videoEl.currentTime === lastVideoTime || nowMs - lastDetectMs < DETECT_INTERVAL_MS) {
-      return null; // Keep caller using previous state or skip redundant inference
+      return null;
     }
     lastVideoTime = videoEl.currentTime;
     lastDetectMs = nowMs;
 
     const result = handLandmarker.detectForVideo(videoEl, nowMs);
     if (!result || !result.landmarks || result.landmarks.length === 0) {
-      smoothedIndex = null;
-      smoothedPalm = null;
-      wasPinching = false;
-      return { detected: false };
+      resetSmoothing();
+      return { detected: false, hands: [] };
     }
 
-    const lm = result.landmarks[0];
-    const wrist = lm[0];
-    const thumbTip = lm[4];
-    const indexMcp = lm[5];
-    const indexTip = lm[8];
-    const middleMcp = lm[9];
-    const middleTip = lm[12];
-    const ringTip = lm[16];
-    const pinkyTip = lm[20];
-
-    // Hand scale normalization (wrist to middle MCP) with hysteresis for sticky pinch
-    const handScale = Math.max(0.06, dist2D(wrist, middleMcp));
-    const pinchRatio = dist2D(thumbTip, indexTip) / handScale;
-    const isPinching = wasPinching ? pinchRatio < 0.72 : pinchRatio < 0.52;
-    wasPinching = isPinching;
-
-    // Open palm check: index, middle, ring, pinky tips are extended away from wrist
-    const extendedCount = [indexTip, middleTip, ringTip, pinkyTip].filter(
-      (tip) => dist2D(wrist, tip) > handScale * 1.45
-    ).length;
-    const isOpenPalm = !isPinching && extendedCount >= 3;
-
-    // Pinch center or index tip in client coordinates
-    const targetNormX = isPinching ? (thumbTip.x + indexTip.x) * 0.5 : indexTip.x;
-    const targetNormY = isPinching ? (thumbTip.y + indexTip.y) * 0.5 : indexTip.y;
-    const rawIdx = videoNormToClient(targetNormX, targetNormY, videoEl, mirrored);
-
-    const palmNormX = (wrist.x + indexMcp.x + middleMcp.x) / 3;
-    const palmNormY = (wrist.y + indexMcp.y + middleMcp.y) / 3;
-    const rawPalm = videoNormToClient(palmNormX, palmNormY, videoEl, mirrored);
-
-    // High-responsiveness smoothing (minimal lag while removing micro-jitter)
     const alpha = 0.78;
-    smoothedIndex = smoothedIndex
-      ? {
-          x: smoothedIndex.x + (rawIdx.x - smoothedIndex.x) * alpha,
-          y: smoothedIndex.y + (rawIdx.y - smoothedIndex.y) * alpha
-        }
-      : rawIdx;
+    const hands = result.landmarks.slice(0, 2).map((lm, i) => {
+      const wrist = lm[0];
+      const thumbTip = lm[4];
+      const indexMcp = lm[5];
+      const indexTip = lm[8];
+      const middleMcp = lm[9];
+      const middleTip = lm[12];
+      const ringTip = lm[16];
+      const pinkyTip = lm[20];
 
-    smoothedPalm = smoothedPalm
-      ? {
-          x: smoothedPalm.x + (rawPalm.x - smoothedPalm.x) * alpha,
-          y: smoothedPalm.y + (rawPalm.y - smoothedPalm.y) * alpha
-        }
-      : rawPalm;
+      const handScale = Math.max(0.06, dist2D(wrist, middleMcp));
+      const pinchRatio = dist2D(thumbTip, indexTip) / handScale;
+      const isPinching = wasPinching[i] ? pinchRatio < 0.72 : pinchRatio < 0.52;
+      wasPinching[i] = isPinching;
+
+      const idxExt = dist2D(wrist, indexTip) > handScale * 1.45;
+      const midExt = dist2D(wrist, middleTip) > handScale * 1.45;
+      const rngExt = dist2D(wrist, ringTip) > handScale * 1.42;
+      const pnkExt = dist2D(wrist, pinkyTip) > handScale * 1.38;
+
+      const extendedCount = [idxExt, midExt, rngExt, pnkExt].filter(Boolean).length;
+      const isOpenPalm = !isPinching && extendedCount >= 3;
+      const isPeace = !isPinching && idxExt && midExt && !rngExt && !pnkExt;
+      const isFist = !isPinching && extendedCount === 0;
+
+      const targetNormX = isPinching ? (thumbTip.x + indexTip.x) * 0.5 : indexTip.x;
+      const targetNormY = isPinching ? (thumbTip.y + indexTip.y) * 0.5 : indexTip.y;
+      const rawIdx = videoNormToClient(targetNormX, targetNormY, videoEl, mirrored);
+
+      const palmNormX = (wrist.x + indexMcp.x + middleMcp.x) / 3;
+      const palmNormY = (wrist.y + indexMcp.y + middleMcp.y) / 3;
+      const rawPalm = videoNormToClient(palmNormX, palmNormY, videoEl, mirrored);
+
+      const s = smoothedHands[i];
+      s.index = s.index
+        ? { x: s.index.x + (rawIdx.x - s.index.x) * alpha, y: s.index.y + (rawIdx.y - s.index.y) * alpha }
+        : rawIdx;
+      s.palm = s.palm
+        ? { x: s.palm.x + (rawPalm.x - s.palm.x) * alpha, y: s.palm.y + (rawPalm.y - s.palm.y) * alpha }
+        : rawPalm;
+
+      return {
+        isPinching,
+        isOpenPalm,
+        isPeace,
+        isFist,
+        indexClient: s.index,
+        palmClient: s.palm
+      };
+    });
+
+    if (hands.length < 2) {
+      smoothedHands[1].index = null;
+      smoothedHands[1].palm = null;
+      wasPinching[1] = false;
+    }
 
     return {
       detected: true,
-      isPinching,
-      isOpenPalm,
-      indexClient: smoothedIndex,
-      palmClient: smoothedPalm
+      hands
     };
   }
 
@@ -188,4 +204,3 @@ export function createHandTracker({ videoEl, onStatusChange }) {
     isEnabled: () => enabled
   };
 }
-

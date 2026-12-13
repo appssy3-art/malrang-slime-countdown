@@ -2135,6 +2135,7 @@ const btnArHand = document.getElementById('btn-ar-hand');
 const btnArFlip = document.getElementById('btn-ar-flip');
 const arVideo = document.getElementById('ar-camera-video');
 const arHandCursor = document.getElementById('ar-hand-cursor');
+const arHandCursor2 = document.getElementById('ar-hand-cursor-2');
 let isArModeActive = false;
 let arMediaStream = null;
 let arFacingMode = 'environment';
@@ -2142,11 +2143,14 @@ let arFacingMode = 'environment';
 // AR Hand Interaction State
 let isHandGrabbing = false;
 let isHandFingerDragging = false;
+let isTwoHandPlaying = false;
 let lastHandResult = null;
 let lastHandSeenMs = 0;
 let handWorldVel = new THREE.Vector2();
 let prevHandWorld = new THREE.Vector2();
 let lastHandPokeMs = 0;
+let lastPeaceMs = 0;
+let lastPetMs = 0;
 
 const handTracker = createHandTracker({
   videoEl: arVideo,
@@ -2166,17 +2170,31 @@ const handTracker = createHandTracker({
   }
 });
 
-function hideHandCursor() {
-  if (arHandCursor) {
-    arHandCursor.classList.remove('visible', 'pinching', 'palm');
+function updateCursorEl(el, clientPt, pinching, palm) {
+  if (!el) return;
+  if (!clientPt) {
+    el.classList.remove('visible', 'pinching', 'palm');
+    return;
   }
+  el.style.left = `${clientPt.x}px`;
+  el.style.top = `${clientPt.y}px`;
+  el.classList.add('visible');
+  el.classList.toggle('pinching', Boolean(pinching));
+  el.classList.toggle('palm', Boolean(palm));
+}
+
+function hideHandCursor() {
+  updateCursorEl(arHandCursor, null);
+  updateCursorEl(arHandCursor2, null);
 }
 
 function releaseHandState() {
-  if (isHandGrabbing || isHandFingerDragging) {
+  if (isHandGrabbing || isHandFingerDragging || isTwoHandPlaying) {
     isHandGrabbing = false;
     isHandFingerDragging = false;
+    isTwoHandPlaying = false;
     touchTargetPower[0] = 0.0;
+    touchTargetPower[1] = 0.0;
     pullTargetAmount = 0.0;
     state.action = 'fall';
     state.vx = THREE.MathUtils.clamp(handWorldVel.x, -12, 12);
@@ -2221,18 +2239,100 @@ function processArHandInteraction(now, dt) {
   }
 
   const res = lastHandResult;
-  if (!res || !res.detected) return;
+  if (!res || !res.detected || !res.hands || res.hands.length === 0) return;
 
-  const { isPinching, isOpenPalm, indexClient, palmClient } = res;
-  const activeClient = isOpenPalm ? palmClient : indexClient;
+  const hands = res.hands;
+  const h0 = hands[0];
+  const h1 = hands[1] || null;
 
-  // Update visual hand cursor every frame
-  if (arHandCursor && activeClient) {
-    arHandCursor.style.left = `${activeClient.x}px`;
-    arHandCursor.style.top = `${activeClient.y}px`;
-    arHandCursor.classList.add('visible');
-    arHandCursor.classList.toggle('pinching', isPinching || isHandFingerDragging);
-    arHandCursor.classList.toggle('palm', isOpenPalm);
+  const c0 = h0.isOpenPalm ? h0.palmClient : h0.indexClient;
+  const c1 = h1 ? (h1.isOpenPalm ? h1.palmClient : h1.indexClient) : null;
+  updateCursorEl(arHandCursor, c0, h0.isPinching || isHandFingerDragging, h0.isOpenPalm);
+  updateCursorEl(arHandCursor2, c1, h1 ? h1.isPinching : false, h1 ? h1.isOpenPalm : false);
+
+  // ==========================================
+  // Dual-Hand Interaction: Two-Hand Squish or Two-Hand Stretch!
+  // ==========================================
+  if (h0 && h1 && c0 && c1) {
+    const w0 = clientToWorld(c0.x, c0.y);
+    const w1 = clientToWorld(c1.x, c1.y);
+    const midX = THREE.MathUtils.clamp((w0.x + w1.x) * 0.5, -bounds.halfW, bounds.halfW);
+    const midY = THREE.MathUtils.clamp((w0.y + w1.y) * 0.5, bounds.floorY, bounds.ceilY);
+    const handGap = Math.hypot(w1.x - w0.x, w1.y - w0.y);
+    const distToMid = Math.hypot(midX - state.x, midY - state.y);
+
+    if (isTwoHandPlaying || (distToMid < 1.65 && handGap < 3.2)) {
+      isTwoHandPlaying = true;
+      isHandGrabbing = false;
+      isHandFingerDragging = false;
+      wakeFromSleep();
+      state.action = 'grabbed';
+      state.vx = 0;
+      state.vy = 0;
+      state.x = THREE.MathUtils.lerp(state.x, midX, 0.45);
+      state.y = THREE.MathUtils.lerp(state.y, midY, 0.45);
+
+      const dirX = w1.x - w0.x;
+      const dirY = w1.y - w0.y;
+      const dirLen = Math.max(0.05, Math.hypot(dirX, dirY));
+      const nx = dirX / dirLen;
+      const ny = dirY / dirLen;
+
+      if (h0.isPinching || h1.isPinching || handGap > 1.75) {
+        // Two-hand stretch: pull slime wide between both hands!
+        jellyUniforms.uPullDir.value.set(nx, ny, 0.05).normalize();
+        pullTargetAmount = THREE.MathUtils.clamp((handGap - 1.1) * 0.85, 0.25, 1.55);
+        touchTargetPower[0] = 0.4;
+        touchTargetPower[1] = 0.4;
+        jellyUniforms.uTouchPos.value[0].set(-nx * 0.8, -ny * 0.8, 0.5);
+        jellyUniforms.uTouchPos.value[1].set(nx * 0.8, ny * 0.8, 0.5);
+        setSpeech('우와아~ 양손으로 쭉 늘어난다! 🫧');
+      } else {
+        // Two-hand squish: press both sides inward!
+        pullTargetAmount = 0.0;
+        const squishPower = THREE.MathUtils.clamp((1.9 - handGap) * 1.15, 0.55, 1.35);
+        jellyUniforms.uTouchPos.value[0].set(-nx * 0.9, -ny * 0.9, 0.45);
+        jellyUniforms.uTouchPos.value[1].set(nx * 0.9, ny * 0.9, 0.45);
+        touchTargetPower[0] = squishPower;
+        touchTargetPower[1] = squishPower;
+        state.sx = THREE.MathUtils.lerp(state.sx, 0.78, 0.35);
+        state.sy = THREE.MathUtils.lerp(state.sy, 1.28, 0.35);
+        setSpeech('으앙 양손 찌부~ 말랑말랑! 💖');
+      }
+
+      if (now - lastHandPokeMs > 420) {
+        lastHandPokeMs = now;
+        asmrAudio.playPress(0.6);
+        spawnParticle('heart');
+      }
+      return;
+    }
+  }
+
+  if (isTwoHandPlaying) {
+    releaseHandState();
+    return;
+  }
+
+  // ==========================================
+  // Single-Hand Interaction
+  // ==========================================
+  const { isPinching, isOpenPalm, isPeace, indexClient } = h0;
+  const activeClient = c0;
+
+  // ✌️ Peace Sign Pose Reaction (Jump + Sparkles for AR Selfies!)
+  if (isPeace && now - lastPeaceMs > 1400) {
+    lastPeaceMs = now;
+    wakeFromSleep();
+    state.action = 'fall';
+    state.vy = 5.4;
+    state.vx = (Math.random() - 0.5) * 1.6;
+    applySquash(0.75);
+    setMoodStatus('happy');
+    setSpeech('브이~! 같이 인증샷 찍자! 📸✨');
+    spawnParticle('star');
+    spawnParticle('heart');
+    asmrAudio.playUnlockChime();
   }
 
   const worldPt = clientToWorld(activeClient.x, activeClient.y);
@@ -2240,27 +2340,39 @@ function processArHandInteraction(now, dt) {
   const clampedY = THREE.MathUtils.clamp(worldPt.y, bounds.floorY, bounds.ceilY);
   const safeDt = Math.max(0.008, dt);
 
-  // Track continuous hand velocity even before touching slime (for Slap / Hit detection!)
   if (prevHandWorld.lengthSq() === 0) {
     prevHandWorld.set(clampedX, clampedY);
   } else {
     const instVx = (clampedX - prevHandWorld.x) / safeDt;
     const instVy = (clampedY - prevHandWorld.y) / safeDt;
-    handWorldVel.lerp(new THREE.Vector2(instVx, instVy), 0.55);
+    handWorldVel.lerp(new THREE.Vector2(instVx, instVy), 0.62);
     prevHandWorld.set(clampedX, clampedY);
   }
 
   const distToSlime = Math.hypot(worldPt.x - state.x, worldPt.y - state.y);
   const handSpeed = handWorldVel.length();
 
-  // 0) Fast Hand Slap / Hit: Swatting the slime knocks it flying with a juicy squash!
-  if (!isHandGrabbing && !isHandFingerDragging && !isPinching && distToSlime < 1.05 && handSpeed > 4.8 && now - lastHandPokeMs > 280) {
+  // 0a) Falling Juggle / Bounce: If slime falls onto your hand, bounce it upward!
+  if (state.action === 'fall' && state.vy < -0.5 && distToSlime < 1.1 && worldPt.y <= state.y + 0.25) {
+    state.vy = Math.max(5.8, Math.abs(state.vy) * 0.85 + Math.max(0, handWorldVel.y * 0.5));
+    state.vx = THREE.MathUtils.clamp((state.x - worldPt.x) * 3.5 + handWorldVel.x * 0.4, -8, 8);
+    applySquash(1.32);
+    setMoodStatus('happy');
+    asmrAudio.playPress(0.75);
+    spawnParticle('bubble');
+    jellyUniforms.uTouchPos.value[0].set(0, -0.85, 0.35);
+    touchTargetPower[0] = 1.1;
+    return;
+  }
+
+  // 0b) Fast Hand Slap / Hit: Swatting the slime knocks it flying with a juicy squash!
+  if (!isHandGrabbing && !isHandFingerDragging && !isPinching && distToSlime < 1.1 && handSpeed > 3.2 && now - lastHandPokeMs > 260) {
     lastHandPokeMs = now;
     wakeFromSleep();
     state.action = 'fall';
-    state.vx = THREE.MathUtils.clamp(handWorldVel.x * 0.9, -11, 11);
-    state.vy = THREE.MathUtils.clamp(handWorldVel.y * 0.9 + 2.8, -6, 11);
-    applySquash(0.62);
+    state.vx = THREE.MathUtils.clamp(handWorldVel.x * 1.05, -12, 12);
+    state.vy = THREE.MathUtils.clamp(handWorldVel.y * 0.95 + 3.4, -6, 12);
+    applySquash(0.60);
     setMoodStatus('grabbed');
     setSpeech('으앗! 날아간다~ 탱글!');
     asmrAudio.playPress(0.95);
@@ -2273,10 +2385,38 @@ function processArHandInteraction(now, dt) {
     );
     touchTargetPower[0] = 1.35;
     jellyUniforms.uPullDir.value.set(state.vx, state.vy, 0.1).normalize();
-    pullTargetAmount = 0.85;
+    pullTargetAmount = 0.9;
     setTimeout(() => {
       if (!isHandGrabbing && !isHandFingerDragging) pullTargetAmount = 0.0;
-    }, 120);
+    }, 130);
+    return;
+  }
+
+  // 0c) Gentle Head Petting: Rubbing top of slime slowly makes it purr with hearts!
+  if (
+    !isHandGrabbing &&
+    !isPinching &&
+    distToSlime < 0.95 &&
+    worldPt.y > state.y + 0.12 &&
+    handSpeed > 0.45 &&
+    handSpeed <= 3.2
+  ) {
+    setFace('closed');
+    jellyUniforms.uTouchPos.value[0].set(
+      THREE.MathUtils.clamp((worldPt.x - state.x) * 1.2, -0.6, 0.6),
+      0.85,
+      0.45
+    );
+    touchTargetPower[0] = 0.55;
+    if (now - lastPetMs > 480) {
+      lastPetMs = now;
+      wakeFromSleep();
+      applySquash(1.12);
+      setMoodStatus('happy');
+      setSpeech('쓰담쓰담 기분 최고야~ 💕');
+      spawnParticle('heart');
+      asmrAudio.playPress(0.38);
+    }
     return;
   }
 
