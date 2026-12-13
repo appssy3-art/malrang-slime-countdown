@@ -58,7 +58,11 @@ export function createHandTracker({ videoEl, onStatusChange }) {
   ];
   const wasPinching = [false, false];
 
-  const DETECT_INTERVAL_MS = 18; // ~55fps cap when video updates
+  // Downscaled offscreen canvas for 4x faster mobile MediaPipe inference
+  const procCanvas = document.createElement('canvas');
+  const procCtx = procCanvas.getContext('2d', { willReadFrequently: false });
+
+  const DETECT_INTERVAL_MS = 24; // ~40fps cap
 
   async function init() {
     if (handLandmarker) return true;
@@ -70,17 +74,32 @@ export function createHandTracker({ videoEl, onStatusChange }) {
         const vision = await import(TASKS_VISION_ESM);
         const { FilesetResolver, HandLandmarker } = vision;
         const fileset = await FilesetResolver.forVisionTasks(TASKS_VISION_WASM);
-        handLandmarker = await HandLandmarker.createFromOptions(fileset, {
-          baseOptions: {
-            modelAssetPath: HAND_MODEL_URL,
-            delegate: 'GPU'
-          },
-          runningMode: 'VIDEO',
-          numHands: 2,
-          minHandDetectionConfidence: 0.52,
-          minHandPresenceConfidence: 0.52,
-          minTrackingConfidence: 0.52
-        });
+        try {
+          handLandmarker = await HandLandmarker.createFromOptions(fileset, {
+            baseOptions: {
+              modelAssetPath: HAND_MODEL_URL,
+              delegate: 'GPU'
+            },
+            runningMode: 'VIDEO',
+            numHands: 2,
+            minHandDetectionConfidence: 0.35,
+            minHandPresenceConfidence: 0.35,
+            minTrackingConfidence: 0.35
+          });
+        } catch (gpuErr) {
+          console.warn('GPU delegate failed, falling back to CPU:', gpuErr);
+          handLandmarker = await HandLandmarker.createFromOptions(fileset, {
+            baseOptions: {
+              modelAssetPath: HAND_MODEL_URL,
+              delegate: 'CPU'
+            },
+            runningMode: 'VIDEO',
+            numHands: 2,
+            minHandDetectionConfidence: 0.35,
+            minHandPresenceConfidence: 0.35,
+            minTrackingConfidence: 0.35
+          });
+        }
         onStatusChange?.('ready');
         return true;
       } catch (err) {
@@ -125,7 +144,18 @@ export function createHandTracker({ videoEl, onStatusChange }) {
     lastVideoTime = videoEl.currentTime;
     lastDetectMs = nowMs;
 
-    const result = handLandmarker.detectForVideo(videoEl, nowMs);
+    // Downscale video frame to <= 320px width for fast, reliable mobile hand detection
+    const vw = videoEl.videoWidth || 640;
+    const vh = videoEl.videoHeight || 480;
+    const targetW = 320;
+    const targetH = Math.max(180, Math.round((vh / vw) * targetW));
+    if (procCanvas.width !== targetW || procCanvas.height !== targetH) {
+      procCanvas.width = targetW;
+      procCanvas.height = targetH;
+    }
+    procCtx.drawImage(videoEl, 0, 0, targetW, targetH);
+
+    const result = handLandmarker.detectForVideo(procCanvas, nowMs);
     if (!result || !result.landmarks || result.landmarks.length === 0) {
       resetSmoothing();
       return { detected: false, hands: [] };

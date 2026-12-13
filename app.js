@@ -2236,8 +2236,14 @@ function processArHandInteraction(now, dt) {
     if (fresh.detected) {
       lastHandResult = fresh;
       lastHandSeenMs = now;
+      if (btnArHand && btnArHand.textContent !== '🖐️ 손 인식됨') {
+        btnArHand.textContent = '🖐️ 손 인식됨';
+      }
     } else if (now - lastHandSeenMs > 160) {
       // Short grace period (160ms) so quick hand swipes don't drop the slime
+      if (btnArHand && handTracker.isReady() && btnArHand.textContent !== '🖐️ 손 찾는 중') {
+        btnArHand.textContent = '🖐️ 손 찾는 중';
+      }
       hideHandCursor();
       releaseHandState();
       return;
@@ -2644,8 +2650,8 @@ async function startArCamera(facing = arFacingMode) {
     }
     ambientLight.intensity = 1.25; // Boost indoor visibility in AR
     setTimeout(handleResize, 50);
-    setSpeech('우와! 여기가 네 방이야? 내 몸을 꾹꾹 눌러봐~ 탱글!');
-    showToast('📷 AR 켜짐! 상단 [🖐️ 손놀이]를 누르면 손 추적도 켤 수 있어요');
+    setSpeech('손바닥이나 손가락을 카메라 앞에 대봐! 🫧');
+    enableHandPlay();
   } catch {
     stopArCamera();
     showToast('카메라 권한이 거부되었거나 인앱 브라우저입니다. Safari/Chrome으로 열어 주세요!');
