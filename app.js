@@ -627,10 +627,14 @@ const jellyUniforms = {
   uRimColor: { value: new THREE.Color(0x5eead4) },
   uColorA: { value: new THREE.Color(0x5eead4) },
   uColorB: { value: new THREE.Color(0x93c5fd) },
-  uBaseMode: { value: 0.0 } // 0: clear jelly, 1: mochi butter, 2: glossy candy
+  uBaseMode: { value: 0.0 }, // 0: clear jelly, 1: mochi butter, 2: glossy candy
+  uPullDir: { value: new THREE.Vector3(0, 1, 0) },
+  uPullAmount: { value: 0.0 }
 };
 const touchVelocity = [0.0, 0.0, 0.0];
 const touchTargetPower = [0.0, 0.0, 0.0];
+let pullVelocity = 0.0;
+let pullTargetAmount = 0.0;
 
 // Clean Luminous Jelly & Mochi Material (Duotone applied BEFORE PBR lighting so speculars stay crystal sharp!)
 const jellyMat = new THREE.MeshPhysicalMaterial({
@@ -659,11 +663,15 @@ jellyMat.onBeforeCompile = (shader) => {
   shader.uniforms.uColorA = jellyUniforms.uColorA;
   shader.uniforms.uColorB = jellyUniforms.uColorB;
   shader.uniforms.uBaseMode = jellyUniforms.uBaseMode;
+  shader.uniforms.uPullDir = jellyUniforms.uPullDir;
+  shader.uniforms.uPullAmount = jellyUniforms.uPullAmount;
 
   shader.vertexShader = `
     uniform vec3 uTouchPos[3];
     uniform float uTouchPower[3];
     uniform float uTime;
+    uniform vec3 uPullDir;
+    uniform float uPullAmount;
     varying vec3 vLocalPos;
   ` + shader.vertexShader;
 
@@ -671,6 +679,14 @@ jellyMat.onBeforeCompile = (shader) => {
     '#include <begin_vertex>',
     `
     #include <begin_vertex>
+    if (abs(uPullAmount) > 0.001) {
+      vec3 pullDirN = normalize(uPullDir + vec3(0.0001));
+      float along = dot(transformed, pullDirN);
+      float stretchMask = smoothstep(-0.35, 1.05, along);
+      transformed += pullDirN * stretchMask * uPullAmount * 0.95;
+      vec3 perp = transformed - pullDirN * dot(transformed, pullDirN);
+      transformed -= perp * (stretchMask * abs(uPullAmount) * 0.22);
+    }
     for (int i = 0; i < 3; i++) {
       float pwr = uTouchPower[i];
       if (pwr > 0.001) {
@@ -1487,6 +1503,12 @@ canvas.addEventListener('pointermove', (e) => {
     state.sx = 1 / Math.sqrt(state.sy);
     if (Math.random() < 0.15) spawnParticle('bubble');
   }
+  if (speed > 2.5) {
+    jellyUniforms.uPullDir.value.set(pointerVel.x, pointerVel.y, 0.1).normalize();
+    pullTargetAmount = THREE.MathUtils.clamp(speed * 0.028, 0, 0.75);
+  } else {
+    pullTargetAmount = 0.0;
+  }
 
   triggerDetoxMeltNear(e.clientX, e.clientY);
 });
@@ -1495,6 +1517,7 @@ function releaseSlime(e) {
   if (!isDragging) return;
   isDragging = false;
   touchTargetPower[0] = 0.0;
+  pullTargetAmount = 0.0;
   asmrAudio.stopStretch();
 
   canvas.classList.remove('grabbing');
@@ -1755,6 +1778,11 @@ function animate(now) {
     touchVelocity[i] += ((tgt - cur) * 120 - touchVelocity[i] * 8) * dt;
     jellyUniforms.uTouchPower.value[i] = Math.max(0, Math.min(1.4, cur + touchVelocity[i] * dt));
   }
+
+  // Elastic Jelly Pull-Stretch Spring Recovery
+  const curPull = jellyUniforms.uPullAmount.value;
+  pullVelocity += ((pullTargetAmount - curPull) * 165 - pullVelocity * 9.5) * dt;
+  jellyUniforms.uPullAmount.value = THREE.MathUtils.clamp(curPull + pullVelocity * dt, -0.5, 1.6);
 
   // Phase 1: Inner 3D Parts Physics (Gravity, Drag, Sphere boundary bounce & Quaternion roll)
   const maxR = 0.68;
@@ -2149,6 +2177,7 @@ function releaseHandState() {
     isHandGrabbing = false;
     isHandFingerDragging = false;
     touchTargetPower[0] = 0.0;
+    pullTargetAmount = 0.0;
     state.action = 'fall';
     state.vx = THREE.MathUtils.clamp(handWorldVel.x, -12, 12);
     state.vy = THREE.MathUtils.clamp(handWorldVel.y, -12, 12);
@@ -2158,6 +2187,18 @@ function releaseHandState() {
     state.vy = 0;
   }
   lastHandResult = null;
+}
+
+function applySlimeStretchToward(targetX, targetY, maxPull = 1.35) {
+  const dx = targetX - state.x;
+  const dy = targetY - state.y;
+  const pullLen = Math.hypot(dx, dy);
+  if (pullLen > 0.04) {
+    jellyUniforms.uPullDir.value.set(dx, dy, 0.18).normalize();
+    pullTargetAmount = THREE.MathUtils.clamp(pullLen * 1.15, 0.0, maxPull);
+  } else {
+    pullTargetAmount = 0.0;
+  }
 }
 
 function processArHandInteraction(now, dt) {
@@ -2197,9 +2238,49 @@ function processArHandInteraction(now, dt) {
   const worldPt = clientToWorld(activeClient.x, activeClient.y);
   const clampedX = THREE.MathUtils.clamp(worldPt.x, -bounds.halfW, bounds.halfW);
   const clampedY = THREE.MathUtils.clamp(worldPt.y, bounds.floorY, bounds.ceilY);
+  const safeDt = Math.max(0.008, dt);
 
-  // 1) Pinch Grab & Immediate 1:1 Drag / Toss
+  // Track continuous hand velocity even before touching slime (for Slap / Hit detection!)
+  if (prevHandWorld.lengthSq() === 0) {
+    prevHandWorld.set(clampedX, clampedY);
+  } else {
+    const instVx = (clampedX - prevHandWorld.x) / safeDt;
+    const instVy = (clampedY - prevHandWorld.y) / safeDt;
+    handWorldVel.lerp(new THREE.Vector2(instVx, instVy), 0.55);
+    prevHandWorld.set(clampedX, clampedY);
+  }
+
   const distToSlime = Math.hypot(worldPt.x - state.x, worldPt.y - state.y);
+  const handSpeed = handWorldVel.length();
+
+  // 0) Fast Hand Slap / Hit: Swatting the slime knocks it flying with a juicy squash!
+  if (!isHandGrabbing && !isHandFingerDragging && !isPinching && distToSlime < 1.05 && handSpeed > 4.8 && now - lastHandPokeMs > 280) {
+    lastHandPokeMs = now;
+    wakeFromSleep();
+    state.action = 'fall';
+    state.vx = THREE.MathUtils.clamp(handWorldVel.x * 0.9, -11, 11);
+    state.vy = THREE.MathUtils.clamp(handWorldVel.y * 0.9 + 2.8, -6, 11);
+    applySquash(0.62);
+    setMoodStatus('grabbed');
+    setSpeech('으앗! 날아간다~ 탱글!');
+    asmrAudio.playPress(0.95);
+    spawnParticle('star');
+    spawnParticle('bubble');
+    jellyUniforms.uTouchPos.value[0].set(
+      THREE.MathUtils.clamp((worldPt.x - state.x) * 1.4, -0.8, 0.8),
+      THREE.MathUtils.clamp((worldPt.y - state.y) * 1.4, -0.8, 0.8),
+      0.9
+    );
+    touchTargetPower[0] = 1.35;
+    jellyUniforms.uPullDir.value.set(state.vx, state.vy, 0.1).normalize();
+    pullTargetAmount = 0.85;
+    setTimeout(() => {
+      if (!isHandGrabbing && !isHandFingerDragging) pullTargetAmount = 0.0;
+    }, 120);
+    return;
+  }
+
+  // 1) Pinch Grab & Elastic Stretch / Drag / Toss
   if (isPinching && (isHandGrabbing || distToSlime < 1.45)) {
     isHandFingerDragging = false;
     if (!isHandGrabbing) {
@@ -2208,23 +2289,17 @@ function processArHandInteraction(now, dt) {
       state.action = 'grabbed';
       state.vx = 0;
       state.vy = 0;
-      prevHandWorld.set(clampedX, clampedY);
-      handWorldVel.set(0, 0);
       applySquash(1.24);
       setMoodStatus('grabbed');
-      setSpeech('앗! 손가락으로 잡혔다~ 탱글!');
+      setSpeech('앗! 잡혔다~ 쭉 늘어나라! 탱글!');
       asmrAudio.playPress(0.75);
       touchTargetPower[0] = 0.95;
       jellyUniforms.uTouchPos.value[0].set(0, 0.15, 1.0);
     } else {
-      const safeDt = Math.max(0.008, dt);
-      handWorldVel.set(
-        (clampedX - prevHandWorld.x) / safeDt,
-        (clampedY - prevHandWorld.y) / safeDt
-      );
-      prevHandWorld.set(clampedX, clampedY);
-      state.x = THREE.MathUtils.lerp(state.x, clampedX, 0.88);
-      state.y = THREE.MathUtils.lerp(state.y, clampedY, 0.88);
+      // Stretch toward pinched fingers first, body follows elastically!
+      applySlimeStretchToward(clampedX, clampedY, 1.45);
+      state.x = THREE.MathUtils.lerp(state.x, clampedX, 0.34);
+      state.y = THREE.MathUtils.lerp(state.y, clampedY, 0.34);
       state.rotZ = THREE.MathUtils.clamp(-handWorldVel.x * 0.04, -0.35, 0.35);
     }
     return;
@@ -2238,6 +2313,7 @@ function processArHandInteraction(now, dt) {
   // 2) Open Palm Perch: Slime hops onto your open palm!
   if (isOpenPalm) {
     isHandFingerDragging = false;
+    pullTargetAmount = 0.0;
     const palmTargetY = THREE.MathUtils.clamp(clampedY + 0.34, bounds.floorY, bounds.ceilY);
     if (state.action !== 'hand_palm' && Math.hypot(clampedX - state.x, palmTargetY - state.y) < 1.65) {
       wakeFromSleep();
@@ -2260,8 +2336,8 @@ function processArHandInteraction(now, dt) {
     state.action = 'fall';
   }
 
-  // 3) Single-Finger Touch & Pull (Touch slime with index finger and pull directly!)
-  const touchRadius = isHandFingerDragging ? 1.55 : 0.92;
+  // 3) Single-Finger Touch & Elastic Stretch Pull (Pull slime with index finger!)
+  const touchRadius = isHandFingerDragging ? 1.85 : 0.95;
   if (distToSlime < touchRadius) {
     if (!isHandFingerDragging) {
       isHandFingerDragging = true;
@@ -2269,21 +2345,15 @@ function processArHandInteraction(now, dt) {
       state.action = 'grabbed';
       state.vx = 0;
       state.vy = 0;
-      prevHandWorld.set(clampedX, clampedY);
-      handWorldVel.set(0, 0);
       applySquash(1.18);
       setMoodStatus('grabbed');
       asmrAudio.playPress(0.65);
       spawnParticle('bubble');
     } else {
-      const safeDt = Math.max(0.008, dt);
-      handWorldVel.set(
-        (clampedX - prevHandWorld.x) / safeDt,
-        (clampedY - prevHandWorld.y) / safeDt
-      );
-      prevHandWorld.set(clampedX, clampedY);
-      state.x = THREE.MathUtils.lerp(state.x, clampedX, 0.82);
-      state.y = THREE.MathUtils.lerp(state.y, clampedY, 0.82);
+      // Slime stretches out toward the pulling finger, then follows!
+      applySlimeStretchToward(clampedX, clampedY, 1.45);
+      state.x = THREE.MathUtils.lerp(state.x, clampedX, 0.28);
+      state.y = THREE.MathUtils.lerp(state.y, clampedY, 0.28);
       state.rotZ = THREE.MathUtils.clamp(-handWorldVel.x * 0.035, -0.32, 0.32);
     }
 
@@ -2306,7 +2376,7 @@ function processArHandInteraction(now, dt) {
     jellyUniforms.uTouchPos.value[0].lerp(activeTouchLocal, 0.75);
     touchTargetPower[0] = 1.05;
 
-    if (now - lastHandPokeMs > 320 && handWorldVel.length() > 2.2) {
+    if (now - lastHandPokeMs > 300 && handSpeed > 2.2) {
       lastHandPokeMs = now;
       spawnParticle('bubble');
     }
@@ -2314,6 +2384,7 @@ function processArHandInteraction(now, dt) {
     releaseHandState();
   } else if (!isDragging) {
     touchTargetPower[0] = 0.0;
+    pullTargetAmount = 0.0;
   }
 }
 

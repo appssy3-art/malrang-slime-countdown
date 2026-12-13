@@ -61,16 +61,41 @@
       </div>
 
       <div class="dday-giant-wrap">
-        <h1 class="dday-giant" id="dday-badge">D-47</h1>
+        <h1 class="dday-giant" id="dday-badge">D-...</h1>
       </div>
 
       <div class="clock-sub-pill">
         <span class="pulse-dot"></span>
-        <span class="clock-live-time" id="clock-main">22:15:00</span>
+        <span class="clock-live-time" id="clock-main">--:--:--</span>
         <span class="pill-divider">|</span>
-        <span class="clock-live-date" id="clock-date">11월 14일 (토)</span>
+        <span class="clock-live-date" id="clock-date">...</span>
       </div>
     </header>
+    <script>
+      (function () {
+        try {
+          var now = new Date();
+          var y = now.getFullYear();
+          var p = new URLSearchParams(location.search);
+          var title = p.get('title') || localStorage.getItem('dday_title');
+          var dateStr = p.get('date') || localStorage.getItem('dday_date') || (y + '-12-31');
+          var today = new Date(y, now.getMonth(), now.getDate());
+          var parts = dateStr.split('-');
+          var target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+          var diff = Math.round((target - today) / 86400000);
+          var ddayEl = document.getElementById('dday-badge');
+          var labelEl = document.getElementById('target-label');
+          var timeEl = document.getElementById('clock-main');
+          var dateEl = document.getElementById('clock-date');
+          if (ddayEl) ddayEl.textContent = diff > 0 ? 'D-' + diff : (diff === 0 ? 'D-DAY' : 'D+' + Math.abs(diff));
+          if (labelEl && title) labelEl.textContent = title;
+          var pad = function (n) { return String(n).padStart(2, '0'); };
+          if (timeEl) timeEl.textContent = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+          var wk = ['일', '월', '화', '수', '목', '금', '토'][now.getDay()];
+          if (dateEl) dateEl.textContent = (now.getMonth() + 1) + '월 ' + now.getDate() + '일 (' + wk + ')';
+        } catch (e) {}
+      })();
+    </script>
 
     <!-- 3D Interactive Mascot Stage -->
     <main class="card stage-panel" id="stage-card">
@@ -481,7 +506,7 @@
       }
     }
   </script>
-  <script type="module" src="./app.js?v=65"></script>
+  <script type="module" src="./app.js?v=66"></script>
 </body>
 
 </html>
