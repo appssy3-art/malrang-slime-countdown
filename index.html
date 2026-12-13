@@ -94,6 +94,7 @@
           if (timeEl) timeEl.textContent = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
           var wk = ['일', '월', '화', '수', '목', '금', '토'][now.getDay()];
           if (dateEl) dateEl.textContent = (now.getMonth() + 1) + '월 ' + now.getDate() + '일 (' + wk + ')';
+          window.__MALLANG_INIT_DATE__ = (now.getMonth() + 1) + '월 ' + now.getDate() + '일';
         } catch (e) {}
       })();
     </script>
@@ -205,7 +206,13 @@
           </svg>
           <span id="text-quote-badge">오늘의 한마디</span>
         </div>
-        <span class="quote-date" id="quote-date">11월 14일</span>
+        <span class="quote-date" id="quote-date"></span>
+        <script>
+          (function () {
+            var q = document.getElementById('quote-date');
+            if (q && window.__MALLANG_INIT_DATE__) q.textContent = window.__MALLANG_INIT_DATE__;
+          })();
+        </script>
       </div>
 
       <blockquote class="quote-body" id="daily-quote">
@@ -507,7 +514,7 @@
       }
     }
   </script>
-  <script type="module" src="./app.js?v=68"></script>
+  <script type="module" src="./app.js?v=69"></script>
 </body>
 
 </html>

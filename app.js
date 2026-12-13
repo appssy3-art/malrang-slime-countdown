@@ -2621,8 +2621,8 @@ async function startArCamera(facing = arFacingMode) {
     }
     ambientLight.intensity = 1.25; // Boost indoor visibility in AR
     setTimeout(handleResize, 50);
-    setSpeech('우와! 카메라에 손을 대봐! 콕 찌르거나 손바닥에 올릴 수 있어~ 🫧');
-    enableHandPlay();
+    setSpeech('우와! 여기가 네 방이야? 내 몸을 꾹꾹 눌러봐~ 탱글!');
+    showToast('📷 AR 켜짐! 상단 [🖐️ 손놀이]를 누르면 손 추적도 켤 수 있어요');
   } catch {
     stopArCamera();
     showToast('카메라 권한이 거부되었거나 인앱 브라우저입니다. Safari/Chrome으로 열어 주세요!');
@@ -2785,7 +2785,7 @@ badgeObserver.observe(document.documentElement, { childList: true, subtree: true
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('./sw.js?v=58')
+      .register('./sw.js?v=69')
       .then((reg) => {
         reg.update().catch(() => {});
       })
