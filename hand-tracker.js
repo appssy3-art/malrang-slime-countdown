@@ -53,8 +53,9 @@ export function createHandTracker({ videoEl, onStatusChange }) {
   let lastDetectMs = 0;
   let smoothedIndex = null;
   let smoothedPalm = null;
+  let wasPinching = false;
 
-  const DETECT_INTERVAL_MS = 33; // ~30fps cap for mobile thermal/battery friendliness
+  const DETECT_INTERVAL_MS = 18; // High-responsiveness (~55fps cap when video updates)
 
   async function init() {
     if (handLandmarker) return true;
@@ -95,6 +96,7 @@ export function createHandTracker({ videoEl, onStatusChange }) {
     if (!enabled) {
       smoothedIndex = null;
       smoothedPalm = null;
+      wasPinching = false;
       lastVideoTime = -1;
     }
   }
@@ -117,6 +119,7 @@ export function createHandTracker({ videoEl, onStatusChange }) {
     if (!result || !result.landmarks || result.landmarks.length === 0) {
       smoothedIndex = null;
       smoothedPalm = null;
+      wasPinching = false;
       return { detected: false };
     }
 
@@ -130,10 +133,11 @@ export function createHandTracker({ videoEl, onStatusChange }) {
     const ringTip = lm[16];
     const pinkyTip = lm[20];
 
-    // Hand scale normalization (wrist to middle MCP)
+    // Hand scale normalization (wrist to middle MCP) with hysteresis for sticky pinch
     const handScale = Math.max(0.06, dist2D(wrist, middleMcp));
     const pinchRatio = dist2D(thumbTip, indexTip) / handScale;
-    const isPinching = pinchRatio < 0.42;
+    const isPinching = wasPinching ? pinchRatio < 0.72 : pinchRatio < 0.52;
+    wasPinching = isPinching;
 
     // Open palm check: index, middle, ring, pinky tips are extended away from wrist
     const extendedCount = [indexTip, middleTip, ringTip, pinkyTip].filter(
@@ -150,8 +154,8 @@ export function createHandTracker({ videoEl, onStatusChange }) {
     const palmNormY = (wrist.y + indexMcp.y + middleMcp.y) / 3;
     const rawPalm = videoNormToClient(palmNormX, palmNormY, videoEl, mirrored);
 
-    // Smooth jitter (exponential moving average)
-    const alpha = 0.45;
+    // High-responsiveness smoothing (minimal lag while removing micro-jitter)
+    const alpha = 0.78;
     smoothedIndex = smoothedIndex
       ? {
           x: smoothedIndex.x + (rawIdx.x - smoothedIndex.x) * alpha,

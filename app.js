@@ -1395,7 +1395,7 @@ canvas.addEventListener('pointerdown', (e) => {
 
   const hits = raycaster.intersectObject(slimeBody, false);
   const worldPt = clientToWorld(e.clientX, e.clientY);
-  const nearSlime = Math.hypot(worldPt.x - state.x, worldPt.y - state.y) < 1.15;
+  const nearSlime = Math.hypot(worldPt.x - state.x, worldPt.y - state.y) < 1.35;
 
   if (hits.length > 0 || nearSlime) {
     isDragging = true;
@@ -1472,7 +1472,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (hits.length > 0) {
     activeTouchLocal.copy(hits[0].point);
     slimeBody.worldToLocal(activeTouchLocal);
-    jellyUniforms.uTouchPos.value[0].lerp(activeTouchLocal, 0.45);
+    jellyUniforms.uTouchPos.value[0].lerp(activeTouchLocal, 0.78);
     touchTargetPower[0] = 1.05;
   }
 
@@ -2113,7 +2113,9 @@ let arFacingMode = 'environment';
 
 // AR Hand Interaction State
 let isHandGrabbing = false;
-let lastHandClient = null;
+let isHandFingerDragging = false;
+let lastHandResult = null;
+let lastHandSeenMs = 0;
 let handWorldVel = new THREE.Vector2();
 let prevHandWorld = new THREE.Vector2();
 let lastHandPokeMs = 0;
@@ -2143,8 +2145,9 @@ function hideHandCursor() {
 }
 
 function releaseHandState() {
-  if (isHandGrabbing) {
+  if (isHandGrabbing || isHandFingerDragging) {
     isHandGrabbing = false;
+    isHandFingerDragging = false;
     touchTargetPower[0] = 0.0;
     state.action = 'fall';
     state.vx = THREE.MathUtils.clamp(handWorldVel.x, -12, 12);
@@ -2154,7 +2157,7 @@ function releaseHandState() {
     state.vx = 0;
     state.vy = 0;
   }
-  lastHandClient = null;
+  lastHandResult = null;
 }
 
 function processArHandInteraction(now, dt) {
@@ -2163,25 +2166,31 @@ function processArHandInteraction(now, dt) {
     return;
   }
 
-  const res = handTracker.detect(now);
-  if (!res) return; // Throttled frame — keep current state smooth
-
-  if (!res.detected) {
-    hideHandCursor();
-    releaseHandState();
-    return;
+  const fresh = handTracker.detect(now);
+  if (fresh) {
+    if (fresh.detected) {
+      lastHandResult = fresh;
+      lastHandSeenMs = now;
+    } else if (now - lastHandSeenMs > 160) {
+      // Short grace period (160ms) so quick hand swipes don't drop the slime
+      hideHandCursor();
+      releaseHandState();
+      return;
+    }
   }
+
+  const res = lastHandResult;
+  if (!res || !res.detected) return;
 
   const { isPinching, isOpenPalm, indexClient, palmClient } = res;
   const activeClient = isOpenPalm ? palmClient : indexClient;
-  lastHandClient = activeClient;
 
-  // Update visual hand cursor
+  // Update visual hand cursor every frame
   if (arHandCursor && activeClient) {
     arHandCursor.style.left = `${activeClient.x}px`;
     arHandCursor.style.top = `${activeClient.y}px`;
     arHandCursor.classList.add('visible');
-    arHandCursor.classList.toggle('pinching', isPinching);
+    arHandCursor.classList.toggle('pinching', isPinching || isHandFingerDragging);
     arHandCursor.classList.toggle('palm', isOpenPalm);
   }
 
@@ -2189,9 +2198,10 @@ function processArHandInteraction(now, dt) {
   const clampedX = THREE.MathUtils.clamp(worldPt.x, -bounds.halfW, bounds.halfW);
   const clampedY = THREE.MathUtils.clamp(worldPt.y, bounds.floorY, bounds.ceilY);
 
-  // 1) Pinch Grab & Drag / Toss
+  // 1) Pinch Grab & Immediate 1:1 Drag / Toss
   const distToSlime = Math.hypot(worldPt.x - state.x, worldPt.y - state.y);
-  if (isPinching && (isHandGrabbing || distToSlime < 1.15)) {
+  if (isPinching && (isHandGrabbing || distToSlime < 1.45)) {
+    isHandFingerDragging = false;
     if (!isHandGrabbing) {
       isHandGrabbing = true;
       wakeFromSleep();
@@ -2200,11 +2210,11 @@ function processArHandInteraction(now, dt) {
       state.vy = 0;
       prevHandWorld.set(clampedX, clampedY);
       handWorldVel.set(0, 0);
-      applySquash(1.22);
+      applySquash(1.24);
       setMoodStatus('grabbed');
       setSpeech('앗! 손가락으로 잡혔다~ 탱글!');
       asmrAudio.playPress(0.75);
-      touchTargetPower[0] = 0.85;
+      touchTargetPower[0] = 0.95;
       jellyUniforms.uTouchPos.value[0].set(0, 0.15, 1.0);
     } else {
       const safeDt = Math.max(0.008, dt);
@@ -2213,9 +2223,9 @@ function processArHandInteraction(now, dt) {
         (clampedY - prevHandWorld.y) / safeDt
       );
       prevHandWorld.set(clampedX, clampedY);
-      state.x = THREE.MathUtils.lerp(state.x, clampedX, 0.55);
-      state.y = THREE.MathUtils.lerp(state.y, clampedY, 0.55);
-      state.rotZ = THREE.MathUtils.clamp(-handWorldVel.x * 0.04, -0.32, 0.32);
+      state.x = THREE.MathUtils.lerp(state.x, clampedX, 0.88);
+      state.y = THREE.MathUtils.lerp(state.y, clampedY, 0.88);
+      state.rotZ = THREE.MathUtils.clamp(-handWorldVel.x * 0.04, -0.35, 0.35);
     }
     return;
   }
@@ -2227,8 +2237,9 @@ function processArHandInteraction(now, dt) {
 
   // 2) Open Palm Perch: Slime hops onto your open palm!
   if (isOpenPalm) {
+    isHandFingerDragging = false;
     const palmTargetY = THREE.MathUtils.clamp(clampedY + 0.34, bounds.floorY, bounds.ceilY);
-    if (state.action !== 'hand_palm' && Math.hypot(clampedX - state.x, palmTargetY - state.y) < 1.55) {
+    if (state.action !== 'hand_palm' && Math.hypot(clampedX - state.x, palmTargetY - state.y) < 1.65) {
       wakeFromSleep();
       state.action = 'hand_palm';
       applySquash(1.16);
@@ -2238,8 +2249,8 @@ function processArHandInteraction(now, dt) {
       asmrAudio.playPress(0.5);
     }
     if (state.action === 'hand_palm') {
-      state.x = THREE.MathUtils.lerp(state.x, clampedX, dt * 10);
-      state.y = THREE.MathUtils.lerp(state.y, palmTargetY, dt * 10);
+      state.x = THREE.MathUtils.lerp(state.x, clampedX, Math.min(1, dt * 16));
+      state.y = THREE.MathUtils.lerp(state.y, palmTargetY, Math.min(1, dt * 16));
       state.vx = 0;
       state.vy = 0;
       touchTargetPower[0] = 0.0;
@@ -2249,8 +2260,33 @@ function processArHandInteraction(now, dt) {
     state.action = 'fall';
   }
 
-  // 3) Index Finger Poke: Dent & ripple jelly surface on contact
-  if (distToSlime < 0.72) {
+  // 3) Single-Finger Touch & Pull (Touch slime with index finger and pull directly!)
+  const touchRadius = isHandFingerDragging ? 1.55 : 0.92;
+  if (distToSlime < touchRadius) {
+    if (!isHandFingerDragging) {
+      isHandFingerDragging = true;
+      wakeFromSleep();
+      state.action = 'grabbed';
+      state.vx = 0;
+      state.vy = 0;
+      prevHandWorld.set(clampedX, clampedY);
+      handWorldVel.set(0, 0);
+      applySquash(1.18);
+      setMoodStatus('grabbed');
+      asmrAudio.playPress(0.65);
+      spawnParticle('bubble');
+    } else {
+      const safeDt = Math.max(0.008, dt);
+      handWorldVel.set(
+        (clampedX - prevHandWorld.x) / safeDt,
+        (clampedY - prevHandWorld.y) / safeDt
+      );
+      prevHandWorld.set(clampedX, clampedY);
+      state.x = THREE.MathUtils.lerp(state.x, clampedX, 0.82);
+      state.y = THREE.MathUtils.lerp(state.y, clampedY, 0.82);
+      state.rotZ = THREE.MathUtils.clamp(-handWorldVel.x * 0.035, -0.32, 0.32);
+    }
+
     const rect = canvas.getBoundingClientRect();
     pointerNDC.x = ((indexClient.x - rect.left) / rect.width) * 2 - 1;
     pointerNDC.y = -((indexClient.y - rect.top) / rect.height) * 2 + 1;
@@ -2267,18 +2303,15 @@ function processArHandInteraction(now, dt) {
         0.9
       );
     }
-    jellyUniforms.uTouchPos.value[0].copy(activeTouchLocal);
-    touchTargetPower[0] = 0.95;
+    jellyUniforms.uTouchPos.value[0].lerp(activeTouchLocal, 0.75);
+    touchTargetPower[0] = 1.05;
 
-    if (now - lastHandPokeMs > 260) {
+    if (now - lastHandPokeMs > 320 && handWorldVel.length() > 2.2) {
       lastHandPokeMs = now;
-      wakeFromSleep();
-      applySquash(1.15);
-      asmrAudio.playPress(0.65);
       spawnParticle('bubble');
-      // Gently nudge slime away from finger poke
-      state.vx += THREE.MathUtils.clamp((state.x - worldPt.x) * 2.2, -1.6, 1.6);
     }
+  } else if (isHandFingerDragging) {
+    releaseHandState();
   } else if (!isDragging) {
     touchTargetPower[0] = 0.0;
   }
