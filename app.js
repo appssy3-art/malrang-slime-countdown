@@ -2156,6 +2156,7 @@ let prevHandWorld = new THREE.Vector2();
 let lastHandPokeMs = 0;
 let lastPeaceMs = 0;
 let lastPetMs = 0;
+let lastPalmBounceMs = 0;
 
 const handTracker = createHandTracker({
   videoEl: arVideo,
@@ -2322,8 +2323,9 @@ function processArHandInteraction(now, dt) {
   // ==========================================
   // Single-Hand Interaction
   // ==========================================
-  const { isPinching, isOpenPalm, isPeace, indexClient } = h0;
-  const activeClient = c0;
+  const { isPinching, isOpenPalm, isPeace, isFist, indexClient } = h0;
+  const isGrabGesture = isPinching || isFist;
+  const activeClient = isOpenPalm ? palmClient : indexClient;
 
   // ✌️ Peace Sign Pose Reaction (Jump + Sparkles for AR Selfies!)
   if (isPeace && now - lastPeaceMs > 1400) {
@@ -2357,12 +2359,14 @@ function processArHandInteraction(now, dt) {
   const distToSlime = Math.hypot(worldPt.x - state.x, worldPt.y - state.y);
   const handSpeed = handWorldVel.length();
 
-  // 0a) Falling Juggle / Bounce: If slime falls onto your hand, bounce it upward!
-  if (state.action === 'fall' && state.vy < -0.5 && distToSlime < 1.1 && worldPt.y <= state.y + 0.25) {
-    state.vy = Math.max(5.8, Math.abs(state.vy) * 0.85 + Math.max(0, handWorldVel.y * 0.5));
-    state.vx = THREE.MathUtils.clamp((state.x - worldPt.x) * 3.5 + handWorldVel.x * 0.4, -8, 8);
-    applySquash(1.32);
+  // 0a) Falling Juggle / Palm Bounce: If slime falls onto your hand, bounce it upward!
+  if (state.action === 'fall' && state.vy < -0.3 && distToSlime < 1.35 && worldPt.y <= state.y + 0.45) {
+    lastPalmBounceMs = now;
+    state.vy = Math.max(6.2, Math.abs(state.vy) * 0.85 + Math.max(0, handWorldVel.y * 0.65));
+    state.vx = THREE.MathUtils.clamp((state.x - worldPt.x) * 3.0 + handWorldVel.x * 0.45, -8, 8);
+    applySquash(1.34);
     setMoodStatus('happy');
+    setSpeech('통통! 더 높이 튕겨줘~ 🫧');
     asmrAudio.playPress(0.75);
     spawnParticle('bubble');
     jellyUniforms.uTouchPos.value[0].set(0, -0.85, 0.35);
@@ -2371,7 +2375,7 @@ function processArHandInteraction(now, dt) {
   }
 
   // 0b) Fast Hand Slap / Hit: Swatting the slime hard knocks it flying with a juicy squash!
-  if (!isHandGrabbing && !isHandFingerDragging && !isPinching && distToSlime < 1.1 && handSpeed > 6.8 && now - lastHandPokeMs > 300) {
+  if (!isHandGrabbing && !isHandFingerDragging && !isGrabGesture && distToSlime < 1.1 && handSpeed > 6.8 && now - lastHandPokeMs > 300) {
     lastHandPokeMs = now;
     wakeFromSleep();
     state.action = 'fall';
@@ -2397,10 +2401,41 @@ function processArHandInteraction(now, dt) {
     return;
   }
 
+  // 1) Pinch or Fist Grab & Elastic Stretch / Drag / Toss (Higher priority & generous catch radius!)
+  if (isGrabGesture && (isHandGrabbing || distToSlime < 1.95)) {
+    isHandFingerDragging = false;
+    if (!isHandGrabbing) {
+      isHandGrabbing = true;
+      wakeFromSleep();
+      state.action = 'grabbed';
+      state.vx = 0;
+      state.vy = 0;
+      applySquash(1.26);
+      setMoodStatus('grabbed');
+      setSpeech('앗! 손에 꽉 잡혔다~ 탱글!');
+      asmrAudio.playPress(0.78);
+      spawnParticle('bubble');
+      touchTargetPower[0] = 1.0;
+      jellyUniforms.uTouchPos.value[0].set(0, 0.15, 1.0);
+    } else {
+      // Stretch toward grabbing hand and follow smoothly!
+      applySlimeStretchToward(clampedX, clampedY, 1.45);
+      state.x = THREE.MathUtils.lerp(state.x, clampedX, 0.60);
+      state.y = THREE.MathUtils.lerp(state.y, clampedY, 0.60);
+      state.rotZ = THREE.MathUtils.clamp(-handWorldVel.x * 0.04, -0.35, 0.35);
+    }
+    return;
+  }
+
+  if (isHandGrabbing && !isGrabGesture) {
+    releaseHandState();
+    return;
+  }
+
   // 0c) Gentle Head Petting: Rubbing top of slime slowly makes it purr with hearts!
   if (
     !isHandGrabbing &&
-    !isPinching &&
+    !isGrabGesture &&
     distToSlime < 0.95 &&
     worldPt.y > state.y + 0.12 &&
     handSpeed > 0.45 &&
@@ -2425,51 +2460,39 @@ function processArHandInteraction(now, dt) {
     return;
   }
 
-  // 1) Pinch Grab & Elastic Stretch / Drag / Toss
-  if (isPinching && (isHandGrabbing || distToSlime < 1.45)) {
-    isHandFingerDragging = false;
-    if (!isHandGrabbing) {
-      isHandGrabbing = true;
-      wakeFromSleep();
-      state.action = 'grabbed';
-      state.vx = 0;
-      state.vy = 0;
-      applySquash(1.24);
-      setMoodStatus('grabbed');
-      setSpeech('앗! 잡혔다~ 쭉 늘어나라! 탱글!');
-      asmrAudio.playPress(0.75);
-      touchTargetPower[0] = 0.95;
-      jellyUniforms.uTouchPos.value[0].set(0, 0.15, 1.0);
-    } else {
-      // Stretch toward pinched fingers first, body follows elastically!
-      applySlimeStretchToward(clampedX, clampedY, 1.45);
-      state.x = THREE.MathUtils.lerp(state.x, clampedX, 0.34);
-      state.y = THREE.MathUtils.lerp(state.y, clampedY, 0.34);
-      state.rotZ = THREE.MathUtils.clamp(-handWorldVel.x * 0.04, -0.35, 0.35);
-    }
-    return;
-  }
-
-  if (isHandGrabbing && !isPinching) {
-    releaseHandState();
-    return;
-  }
-
-  // 2) Open Palm Perch: Slime hops onto your open palm!
+  // 2) Open Palm Perch & Upward Tap-Bounce (톡톡 치면 위로 올라감!)
   if (isOpenPalm) {
     isHandFingerDragging = false;
     pullTargetAmount = 0.0;
     const palmTargetY = THREE.MathUtils.clamp(clampedY + 0.34, bounds.floorY, bounds.ceilY);
-    if (state.action !== 'hand_palm' && Math.hypot(clampedX - state.x, palmTargetY - state.y) < 1.65) {
+    if (
+      state.action !== 'hand_palm' &&
+      now - lastPalmBounceMs > 320 &&
+      Math.hypot(clampedX - state.x, palmTargetY - state.y) < 1.8
+    ) {
       wakeFromSleep();
       state.action = 'hand_palm';
       applySquash(1.16);
       setMoodStatus('happy');
-      setSpeech('손바닥 위 포근해! 🫧');
+      setSpeech('손바닥 위! 위로 톡톡 쳐봐~ 🫧');
       spawnParticle('heart');
       asmrAudio.playPress(0.5);
     }
     if (state.action === 'hand_palm') {
+      // Tap/lift palm upward -> launch slime upward!
+      if (handWorldVel.y > 1.85 && now - lastPalmBounceMs > 260) {
+        lastPalmBounceMs = now;
+        state.action = 'fall';
+        state.vy = THREE.MathUtils.clamp(handWorldVel.y * 1.15 + 4.8, 5.8, 11.0);
+        state.vx = THREE.MathUtils.clamp(handWorldVel.x * 0.45, -6, 6);
+        applySquash(1.32);
+        setMoodStatus('happy');
+        setSpeech('폴짝! 톡톡 더 올려봐~ ✨');
+        asmrAudio.playPress(0.75);
+        spawnParticle('bubble');
+        spawnParticle('star');
+        return;
+      }
       state.x = THREE.MathUtils.lerp(state.x, clampedX, Math.min(1, dt * 16));
       state.y = THREE.MathUtils.lerp(state.y, palmTargetY, Math.min(1, dt * 16));
       state.vx = 0;
