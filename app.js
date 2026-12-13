@@ -1249,6 +1249,11 @@ function startWalk() {
 }
 
 function startClimb() {
+  if (isArModeActive && handTracker.isEnabled()) {
+    state.action = 'idle';
+    state.rotZ = 0;
+    return;
+  }
   state.action = 'climb';
   state.climbSide = state.x >= 0 ? 1 : -1;
   state.actionTimer = 5.0;
@@ -2365,8 +2370,8 @@ function processArHandInteraction(now, dt) {
     return;
   }
 
-  // 0b) Fast Hand Slap / Hit: Swatting the slime knocks it flying with a juicy squash!
-  if (!isHandGrabbing && !isHandFingerDragging && !isPinching && distToSlime < 1.1 && handSpeed > 3.2 && now - lastHandPokeMs > 260) {
+  // 0b) Fast Hand Slap / Hit: Swatting the slime hard knocks it flying with a juicy squash!
+  if (!isHandGrabbing && !isHandFingerDragging && !isPinching && distToSlime < 1.1 && handSpeed > 6.8 && now - lastHandPokeMs > 300) {
     lastHandPokeMs = now;
     wakeFromSleep();
     state.action = 'fall';
@@ -2399,7 +2404,7 @@ function processArHandInteraction(now, dt) {
     distToSlime < 0.95 &&
     worldPt.y > state.y + 0.12 &&
     handSpeed > 0.45 &&
-    handSpeed <= 3.2
+    handSpeed <= 4.5
   ) {
     setFace('closed');
     jellyUniforms.uTouchPos.value[0].set(
@@ -2530,6 +2535,13 @@ function processArHandInteraction(now, dt) {
 
 async function enableHandPlay() {
   handTracker.setEnabled(true);
+  // Bring slime off the wall into center play area when AR hand play starts
+  if (state.action === 'climb') {
+    state.action = 'idle';
+    state.rotZ = 0;
+    state.x = THREE.MathUtils.clamp(state.x, -1.0, 1.0);
+    state.y = bounds.floorY;
+  }
   if (btnArHand) {
     btnArHand.classList.add('active');
   }
